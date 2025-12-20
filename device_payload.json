@@ -1,0 +1,29 @@
+{
+  "GatewayID": "860503071584405",
+  "Firmware_V": "NG. 1.4G.2.4.0",
+  "meterID": "540640004996",
+  "TimeStamp": "1765094242",
+  "OptimizerDetails": [
+    {
+      "TimeStamp": "1765094238",
+      "firmware_V": "N. I.S.2.2.4",
+      "RoomTemperature": 18.7,
+      "RoomTempVoltage": 1.672558546,
+      "Humidity": 52.70000076,
+      "CoilTemperature": 18.4,
+      "CoilTempVoltage": 1.691088796,
+      "Ac_Status": "OFF",
+      "OptimizerID": "NGCSE6F7A9F8C0",
+      "OptimizerMode": "NON-OPTIMIZATION",
+      "CompStatus": "COMPOFF"
+    }
+  ],
+  "Phases": {
+    "Ph1": {"Voltage": "242.25", "Current": "0.00", "ActivePower": "0.00", "PowerFactor": "-nan", "ApparentPower": "0.00"},
+    "Ph2": {"Voltage": "-nan", "Current": "-nan", "ActivePower": "-nan", "PowerFactor": "-nan", "ApparentPower": "-nan"},
+    "Ph3": {"Voltage": "-nan", "Current": "-nan", "ActivePower": "-nan", "PowerFactor": "-nan", "ApparentPower": "-nan"}
+  },
+  "KVAH": "218.80",
+  "KWH": "201.99",
+  "PF": "-nan"
+}

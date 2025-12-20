@@ -1,0 +1,78 @@
+version: '3.8'
+
+services:
+  # PostgreSQL with TimescaleDB
+  postgres: 
+    image: timescale/timescaledb:2.13.0-pg15
+    container_name: iot-postgres
+    environment:
+      POSTGRES_USER: iot_user
+      POSTGRES_PASSWORD: iot_password
+      POSTGRES_DB:  iot_platform
+    ports: 
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iot_user -d iot_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - iot-network
+
+  # Mosquitto MQTT Broker
+  mosquitto:
+    image:  eclipse-mosquitto:latest
+    container_name: mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_logs:/mosquitto/log
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+    environment:
+      TZ: Asia/Kolkata
+    healthcheck: 
+      test: ["CMD", "mosquitto_sub", "-h", "localhost", "-t", "$SYS/#", "-C", "1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    depends_on:
+      postgres: 
+        condition: service_healthy
+    networks:
+      - iot-network
+
+  # Grafana for Visualization
+  grafana: 
+    image: grafana/grafana:10.2.0
+    container_name: iot-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - grafana_data:/var/lib/grafana
+    restart: unless-stopped
+    networks:
+      - iot-network
+
+networks:
+  iot-network: 
+    driver: bridge
+
+volumes: 
+  postgres_data:
+  mosquitto_data:
+  mosquitto_logs:
+  grafana_data:
