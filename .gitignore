@@ -1,0 +1,26 @@
+# Binaries
+bin/
+*. exe
+*.dll
+*.so
+*.dylib
+
+# Environment
+.env
+.env.local
+.env. *. local
+
+# Logs
+logs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
