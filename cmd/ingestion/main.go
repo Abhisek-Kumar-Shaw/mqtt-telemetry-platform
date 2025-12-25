@@ -51,7 +51,7 @@ func main() {
 		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", user, pass, host, port, dbname)
 	}
 
-	logger. Infof("📊 Database:  %s (password masked)", maskPassword(dbURL))
+	logger.Infof("📊 Database:  %s (password masked)", maskPassword(dbURL))
 
 	// ============================================
 	// STEP 2: Get MQTT Configuration
@@ -69,10 +69,11 @@ func main() {
 	logger.Infof("🔐 MQTT Client ID: %s", clientID)
 
 	topic := os.Getenv("MQTT_TOPIC")
+	println("MQTT_TOPIC:", topic)
 	if topic == "" {
-		topic = "devices/+/telemetry"
+		topic = "devices"
 	}
-	logger. Infof("📡 MQTT Topic: %s", topic)
+	logger.Infof("📡 MQTT Topic: %s", topic)
 
 	// ============================================
 	// STEP 3: Connect to PostgreSQL with Pool
@@ -97,7 +98,7 @@ func main() {
 	if err != nil {
 		logger.Fatalf("❌ Failed to create MQTT subscriber: %v", err)
 	}
-	defer subscriber. Close()
+	defer subscriber.Close()
 
 	// ============================================
 	// STEP 5: Setup Graceful Shutdown
@@ -112,7 +113,7 @@ func main() {
 	logger.Info("╠════════════════════════════════════════════╣")
 	logger.Info(fmt.Sprintf("║ 📡 Topic: %-33s ║", topic))
 	logger.Info(fmt.Sprintf("║ 🌐 Broker: %-32s ║", brokerURL))
-	logger.Info(fmt. Sprintf("║ 📊 Database: %-30s ║", "iot_platform"))
+	logger.Info(fmt.Sprintf("║ 📊 Database: %-30s ║", "iot_platform"))
 	logger.Info("║                                            ║")
 	logger.Info("║ Listening for device telemetry...          ║")
 	logger.Info("╚════════════════════════════════════════════╝")
@@ -126,7 +127,7 @@ func main() {
 	logger.Info("")
 	logger.Info("🛑 Shutdown signal received")
 	logger.Info("🔌 Closing connections...")
-	time.Sleep(100 * time. Millisecond) // Allow final logs to flush
+	time.Sleep(100 * time.Millisecond) // Allow final logs to flush
 	logger.Info("✅ Ingestion service stopped gracefully")
 }
 
@@ -141,5 +142,5 @@ func maskPassword(dbURL string) string {
 	if len(dbURL) > 50 {
 		return dbURL[:30] + "..." + dbURL[len(dbURL)-10:]
 	}
-	return dbURL[: 20] + "***"
+	return dbURL[:20] + "***"
 }
