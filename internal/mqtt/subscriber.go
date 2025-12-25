@@ -77,6 +77,14 @@ func NewSubscriber(brokerURL string, clientID string, pool *pgxpool.Pool, topic 
 func (s *Subscriber) onMessage(_ mqtt.Client, msg mqtt.Message) {
 	logger.Infof("MQTT msg received on topic %s", msg.Topic())
 
+		logger.Infof(
+		"MQTT message received | topic=%s | qos=%d | retained=%t | payload=%s",
+		msg.Topic(),
+		msg.Qos(),
+		msg.Retained(),
+		string(msg.Payload()),
+	)
+
 	// Parse incoming JSON into DevicePayload
 	var payload models.DevicePayload
 	if err := json.Unmarshal(msg.Payload(), &payload); err != nil {
