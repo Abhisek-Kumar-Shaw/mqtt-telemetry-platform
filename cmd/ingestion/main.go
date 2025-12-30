@@ -21,7 +21,7 @@ func main() {
 	}
 	logger.SetLevel(logLevel)
 
-	logger.Info("🚀 Starting Next Gen Ingestion Service")
+	logger.Info("Starting Next Gen Ingestion Service")
 
 	// ============================================
 	// STEP 1: Build Database URL
@@ -51,7 +51,7 @@ func main() {
 		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", user, pass, host, port, dbname)
 	}
 
-	logger.Infof("📊 Database:  %s (password masked)", maskPassword(dbURL))
+	logger.Infof("Database:  %s (password masked)", maskPassword(dbURL))
 
 	// ============================================
 	// STEP 2: Get MQTT Configuration
@@ -60,20 +60,20 @@ func main() {
 	if brokerURL == "" {
 		brokerURL = "tcp://localhost:1883"
 	}
-	logger.Infof("🌐 MQTT Broker: %s", brokerURL)
+	logger.Infof("MQTT Broker: %s", brokerURL)
 
 	clientID := os.Getenv("MQTT_CLIENT_ID")
 	if clientID == "" {
 		clientID = "nextgen-ingestion"
 	}
-	logger.Infof("🔐 MQTT Client ID: %s", clientID)
+	logger.Infof("MQTT Client ID: %s", clientID)
 
 	topic := os.Getenv("MQTT_TOPIC")
 	println("MQTT_TOPIC:", topic)
 	if topic == "" {
 		topic = "devices"
 	}
-	logger.Infof("📡 MQTT Topic: %s", topic)
+	logger.Infof("MQTT Topic: %s", topic)
 
 	// ============================================
 	// STEP 3: Connect to PostgreSQL with Pool
@@ -81,22 +81,22 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	logger.Info("🔗 Connecting to PostgreSQL...")
-	pool, err := database.NewPool(ctx, dbURL) // ✅ USE THE NEW FUNCTION
+	logger.Info("Connecting to PostgreSQL...")
+	pool, err := database.NewPool(ctx, dbURL)
 	if err != nil {
-		logger.Fatalf("❌ Failed to create database pool: %v", err)
+		logger.Fatalf("Failed to create database pool: %v", err)
 	}
 	defer pool.Close()
 
-	logger.Info("✅ Connected to PostgreSQL successfully")
+	logger.Info("Connected to PostgreSQL successfully")
 
 	// ============================================
 	// STEP 4: Create MQTT Subscriber
 	// ============================================
-	logger.Info("🔗 Connecting to MQTT broker...")
+	logger.Info("Connecting to MQTT broker...")
 	subscriber, err := mqtt.NewSubscriber(brokerURL, clientID, pool, topic)
 	if err != nil {
-		logger.Fatalf("❌ Failed to create MQTT subscriber: %v", err)
+		logger.Fatalf(" Failed to create MQTT subscriber: %v", err)
 	}
 	defer subscriber.Close()
 
@@ -111,9 +111,9 @@ func main() {
 	logger.Info("╔════════════════════════════════════════════╗")
 	logger.Info("║   NEXT GEN INGESTION SERVICE RUNNING       ║")
 	logger.Info("╠════════════════════════════════════════════╣")
-	logger.Info(fmt.Sprintf("║ 📡 Topic: %-33s ║", topic))
-	logger.Info(fmt.Sprintf("║ 🌐 Broker: %-32s ║", brokerURL))
-	logger.Info(fmt.Sprintf("║ 📊 Database: %-30s ║", "iot_platform"))
+	logger.Info(fmt.Sprintf("║ Topic: %-33s ║", topic))
+	logger.Info(fmt.Sprintf("║ Broker: %-32s ║", brokerURL))
+	logger.Info(fmt.Sprintf("║ Database: %-30s ║", "iot_platform"))
 	logger.Info("║                                            ║")
 	logger.Info("║ Listening for device telemetry...          ║")
 	logger.Info("╚════════════════════════════════════════════╝")
@@ -125,10 +125,10 @@ func main() {
 	<-stop
 
 	logger.Info("")
-	logger.Info("🛑 Shutdown signal received")
-	logger.Info("🔌 Closing connections...")
+	logger.Info("Shutdown signal received")
+	logger.Info("Closing connections...")
 	time.Sleep(100 * time.Millisecond) // Allow final logs to flush
-	logger.Info("✅ Ingestion service stopped gracefully")
+	logger.Info("Ingestion service stopped gracefully")
 }
 
 // maskPassword masks the database password in URL for logging
