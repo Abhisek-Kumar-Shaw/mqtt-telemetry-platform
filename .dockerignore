@@ -1,0 +1,12 @@
+bin/
+.git/
+.gitignore
+.env
+.DS_Store
+*.log
+node_modules/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

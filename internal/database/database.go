@@ -34,6 +34,6 @@ func NewPool(ctx context.Context, dbURL string) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("ping database: %w", err)
 	}
 
-	logger.Info("✅ Database connection pool created successfully")
+	logger.Info("Database connection pool created successfully")
 	return pool, nil
 }
