@@ -1,0 +1,47 @@
+# Multi-stage build for Go application
+FROM golang:1.21-alpine AS builder
+
+WORKDIR /app
+
+# Copy go mod files
+COPY go.mod go.sum ./
+
+# Download dependencies
+RUN go mod download
+
+# Copy source code
+COPY . .
+
+# Build the application
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o bin/ingestion ./cmd/ingestion/main.go
+
+# Final stage - minimal runtime image
+FROM alpine:latest
+
+# Install ca-certificates for HTTPS and PostgreSQL client
+RUN apk --no-cache add ca-certificates postgresql-client
+
+WORKDIR /root/
+
+# Copy binary from builder
+COPY --from=builder /app/bin/ingestion .
+
+# Expose port if needed (for debugging/health checks)
+EXPOSE 8080
+
+# Environment variables defaults
+ENV LOG_LEVEL=info \
+    DB_HOST=postgres \
+    DB_PORT=5432 \
+    DB_USER=iot_user \
+    DB_PASSWORD=iot_password \
+    DB_NAME=iot_platform \
+    MQTT_BROKER=tcp://mosquitto:1883 \
+    MQTT_CLIENT_ID=nextgen-ingestion \
+    MQTT_TOPIC=devices/+/telemetry
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD pg_isready -h $DB_HOST -U $DB_USER -d $DB_NAME || exit 1
+
+CMD ["./ingestion"]

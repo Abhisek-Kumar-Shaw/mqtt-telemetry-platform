@@ -53,14 +53,14 @@ class DeviceDataPublisher:
                 time.sleep(0.1)
             
             if self.connected:
-                logger.info(f"✅ Connected to MQTT broker")
+                logger.info(f"Connected to MQTT broker")
                 return True
             else:
-                logger.error("❌ Connection timeout")
+                logger.error("Connection timeout")
                 return False
                 
         except Exception as e:
-            logger.error(f"❌ Connection failed: {e}")
+            logger.error(f"Connection failed: {e}")
             return False
     
     def _on_connect(self, client, userdata, flags, rc):
@@ -68,17 +68,17 @@ class DeviceDataPublisher:
         if rc == 0:
             self.connected = True
         else:
-            logger.error(f"❌ Connection failed with code {rc}")
+            logger.error(f"Connection failed with code {rc}")
     
     def _on_disconnect(self, client, userdata, rc):
         """Callback when disconnected from MQTT broker"""
         self.connected = False
         if rc != 0:
-            logger.warning(f"⚠️  Unexpected disconnection: {rc}")
+            logger.warning(f"Unexpected disconnection: {rc}")
     
     def _on_publish(self, client, userdata, mid):
         """Callback when message is published"""
-        logger.debug(f"📨 Message {mid} published")
+        logger.debug(f"Message {mid} published")
     
     def publish(self, gateway_id: str, payload: Dict[str, Any]) -> bool:
         """Publish device data to MQTT"""
@@ -89,14 +89,14 @@ class DeviceDataPublisher:
             result = self.client.publish(topic, message, qos=1)
             
             if result.rc == mqtt.MQTT_ERR_SUCCESS:
-                logger.info(f"✅ Published to {topic}")
+                logger.info(f"Published to {topic}")
                 return True
             else: 
-                logger.error(f"❌ Publish failed: {result.rc}")
+                logger.error(f"Publish failed: {result.rc}")
                 return False
                 
         except Exception as e:
-            logger.error(f"❌ Publish error: {e}")
+            logger.error(f"Publish error: {e}")
             return False
     
     def disconnect(self):
@@ -197,7 +197,7 @@ def publish_single_message(args):
         comp_status=args.comp_status
     )
     
-    logger.info(f"📊 Publishing single message:")
+    logger.info(f"Publishing single message:")
     logger.info(f"   Gateway:  {args.gateway}")
     logger.info(f"   Temperature: {args.temp}°C")
     logger.info(f"   Humidity: {args.humidity}%")
@@ -221,7 +221,7 @@ def publish_continuous(args):
         logger.error("Failed to connect to MQTT broker")
         sys.exit(1)
     
-    logger.info(f"📡 Starting continuous publishing:")
+    logger.info(f"Starting continuous publishing:")
     logger.info(f"   Duration: {args.duration} seconds")
     logger.info(f"   Interval: {args.interval} seconds")
     logger.info(f"   Gateway: {args.gateway}")
@@ -260,12 +260,12 @@ def publish_continuous(args):
             time.sleep(args.interval)
     
     except KeyboardInterrupt: 
-        logger.info("\n⏸️  Interrupted by user")
+        logger.info("\n⏸Interrupted by user")
     
     publisher.disconnect()
     
     elapsed = time.time() - start_time
-    logger.info(f"✅ Published {message_count} messages in {elapsed:.1f} seconds")
+    logger.info(f"Published {message_count} messages in {elapsed:.1f} seconds")
 
 
 def publish_multiple_devices(args):
@@ -285,7 +285,7 @@ def publish_multiple_devices(args):
         ("860503071584409", "Noida Branch", 27.0, 65.0, 243.0, 5.5),
     ]
     
-    logger.info(f"📡 Starting multi-device publishing:")
+    logger.info(f"Starting multi-device publishing:")
     logger.info(f"   Total Gateways: {len(gateways)}")
     logger.info(f"   Messages per Gateway: {args.count}")
     logger.info(f"   Interval between rounds: {args.interval} seconds")
@@ -295,7 +295,7 @@ def publish_multiple_devices(args):
     
     try:
         for round_num in range(args.count):
-            logger.info(f"📍 Round {round_num + 1}/{args.count}")
+            logger.info(f" Round {round_num + 1}/{args.count}")
             
             for gateway_id, location, base_temp, base_humidity, base_voltage, base_current in gateways:
                 # Add variation to simulate real sensor data
@@ -320,7 +320,7 @@ def publish_multiple_devices(args):
                 
                 if publisher.publish(gateway_id, payload):
                     message_count += 1
-                    logger.info(f"   ✅ {gateway_id} ({location})")
+                    logger.info(f"   {gateway_id} ({location})")
                 
                 time.sleep(0.5)  # Small delay between messages
             
@@ -332,11 +332,11 @@ def publish_multiple_devices(args):
                 time.sleep(args.interval)
     
     except KeyboardInterrupt:
-        logger.info("\n⏸️  Interrupted by user")
-    
-    publisher. disconnect()
-    
-    logger.info(f"✅ Published {message_count} total messages")
+        logger.info("\n⏸  Interrupted by user")
+
+    publisher.disconnect()
+
+    logger.info(f"Published {message_count} total messages")
     logger.info(f"   - From {len(gateways)} gateways")
     logger.info(f"   - {message_count // len(gateways)} messages per gateway")
 

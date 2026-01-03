@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: iot-platform
+
+resources:
+  - namespace.yaml
+  - postgres-configmap.yaml
+  - postgres-secret.yaml
+  - postgres-pvc.yaml
+  - postgres-deployment.yaml
+  - mosquitto-configmap.yaml
+  - mosquitto-pvc.yaml
+  - mosquitto-deployment.yaml
+  - ingestion-configmap.yaml
+  - ingestion-secret.yaml
+  - ingestion-deployment.yaml
+
+commonLabels:
+  app.kubernetes.io/version: "1.0"
+  app.kubernetes.io/part-of: iot-platform
