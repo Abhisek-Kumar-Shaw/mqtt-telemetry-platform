@@ -1,22 +1,20 @@
-version: '3.8'
-
 services:
   # PostgreSQL with TimescaleDB
-  postgres: 
+  postgres:
     image: timescale/timescaledb:2.13.0-pg15
     container_name: iot-postgres
     environment:
       POSTGRES_USER: iot_user
       POSTGRES_PASSWORD: iot_password
-      POSTGRES_DB:  iot_platform
-    ports: 
+      POSTGRES_DB: iot_platform
+    ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U iot_user -d iot_platform"]
+      test: [ "CMD-SHELL", "pg_isready -U iot_user -d iot_platform" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -26,7 +24,7 @@ services:
 
   # Mosquitto MQTT Broker
   mosquitto:
-    image:  eclipse-mosquitto:latest
+    image: eclipse-mosquitto:latest
     container_name: mosquitto
     ports:
       - "1883:1883"
@@ -37,20 +35,21 @@ services:
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
     environment:
       TZ: Asia/Kolkata
-    healthcheck: 
-      test: ["CMD", "mosquitto_sub", "-h", "localhost", "-t", "$SYS/#", "-C", "1"]
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "mosquitto_sub", "-h", "localhost", "-t", "$$SYS/#", "-C", "1" ]
       interval: 10s
       timeout: 5s
       retries: 5
-    restart: unless-stopped
+      start_period: 10s
     depends_on:
-      postgres: 
+      postgres:
         condition: service_healthy
     networks:
       - iot-network
 
   # Grafana for Visualization
-  grafana: 
+  grafana:
     image: grafana/grafana:10.2.0
     container_name: iot-grafana
     environment:
@@ -67,11 +66,36 @@ services:
     networks:
       - iot-network
 
+  # Go Ingestion Service
+  ingestion:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ingestion-app
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: iot_user
+      DB_PASSWORD: iot_password
+      DB_NAME: iot_platform
+      MQTT_BROKER: tcp://mosquitto:1883
+      MQTT_CLIENT_ID: nextgen-ingestion
+      MQTT_TOPIC: "devices/+/telemetry"
+      LOG_LEVEL: debug
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - iot-network
+
 networks:
-  iot-network: 
+  iot-network:
     driver: bridge
 
-volumes: 
+volumes:
   postgres_data:
   mosquitto_data:
   mosquitto_logs:
