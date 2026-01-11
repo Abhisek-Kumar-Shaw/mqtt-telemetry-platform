@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math/rand"
 	"os"
 	"strings"
 	"time"
@@ -18,23 +19,29 @@ import (
 
 // Subscriber is the MQTT ingestion subscriber.
 type Subscriber struct {
-	client   mqtt.Client
-	repo     *database.TelemetryRepository
-	pool     *pgxpool.Pool
-	topic    string
-	qos      byte
-	ctx      context.Context
-	cancel   context.CancelFunc
+	client mqtt.Client
+	repo   *database.TelemetryRepository
+	pool   *pgxpool.Pool
+	topic  string
+	qos    byte
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 // NewSubscriber creates and connects an MQTT client and returns a Subscriber.
 func NewSubscriber(brokerURL string, clientID string, pool *pgxpool.Pool, topic string) (*Subscriber, error) {
+	// Add a random suffix to client ID to ensure uniqueness and avoid "session taken over" errors
+	uniqueClientID := fmt.Sprintf("%s-%d", clientID, rand.Intn(100000))
+
 	opts := mqtt.NewClientOptions()
 	opts.AddBroker(brokerURL)
-	opts.SetClientID(clientID)
+	opts.SetClientID(uniqueClientID)
 	opts.SetCleanSession(true)
-	opts.SetConnectTimeout(30 * time.Second)
+	opts.SetConnectTimeout(10 * time.Second)
 	opts.SetAutoReconnect(true)
+	opts.SetMaxReconnectInterval(5 * time.Second)
+	opts.SetKeepAlive(30 * time.Second)
+	opts.SetResumeSubs(true)
 
 	// Optional: username/password from env
 	if u := os.Getenv("MQTT_USERNAME"); u != "" {
@@ -45,7 +52,7 @@ func NewSubscriber(brokerURL string, clientID string, pool *pgxpool.Pool, topic 
 	sub := &Subscriber{
 		pool:  pool,
 		topic: topic,
-		qos:   1,
+		qos:   0, // Use QoS 0 for simplicity
 	}
 
 	// message handler
@@ -57,6 +64,14 @@ func NewSubscriber(brokerURL string, clientID string, pool *pgxpool.Pool, topic 
 		} else {
 			logger.Infof("Subscribed to topic: %s", sub.topic)
 		}
+	}
+
+	opts.OnConnectionLost = func(c mqtt.Client, err error) {
+		logger.Warnf("MQTT connection lost: %v", err)
+	}
+
+	opts.OnReconnecting = func(c mqtt.Client, opts *mqtt.ClientOptions) {
+		logger.Infof("MQTT reconnecting to %v", opts.Servers)
 	}
 
 	client := mqtt.NewClient(opts)
@@ -77,7 +92,7 @@ func NewSubscriber(brokerURL string, clientID string, pool *pgxpool.Pool, topic 
 func (s *Subscriber) onMessage(_ mqtt.Client, msg mqtt.Message) {
 	logger.Infof("MQTT msg received on topic %s", msg.Topic())
 
-		logger.Infof(
+	logger.Infof(
 		"MQTT message received | topic=%s | qos=%d | retained=%t | payload=%s",
 		msg.Topic(),
 		msg.Qos(),

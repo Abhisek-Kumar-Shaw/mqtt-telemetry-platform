@@ -71,7 +71,7 @@ func main() {
 	topic := os.Getenv("MQTT_TOPIC")
 	println("MQTT_TOPIC:", topic)
 	if topic == "" {
-		topic = "devices"
+		topic = "devices/+/telemetry"
 	}
 	logger.Infof("MQTT Topic: %s", topic)
 
