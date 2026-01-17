@@ -5,16 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
-	"os"
 	"strings"
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/sirupsen/logrus"
 
 	"github.com/climatenextgen/POC_code/internal/database"
 	"github.com/climatenextgen/POC_code/internal/models"
+	apperrors "github.com/climatenextgen/POC_code/pkg/errors"
 	"github.com/climatenextgen/POC_code/pkg/logger"
+	"github.com/climatenextgen/POC_code/pkg/middleware"
 )
 
 // Subscriber is the MQTT ingestion subscriber.
@@ -26,10 +28,11 @@ type Subscriber struct {
 	qos    byte
 	ctx    context.Context
 	cancel context.CancelFunc
+	log    *logrus.Logger
 }
 
 // NewSubscriber creates and connects an MQTT client and returns a Subscriber.
-func NewSubscriber(brokerURL string, clientID string, pool *pgxpool.Pool, topic string) (*Subscriber, error) {
+func NewSubscriber(brokerURL string, clientID string, pool *pgxpool.Pool, topic string, log *logrus.Logger) (*Subscriber, error) {
 	// Add a random suffix to client ID to ensure uniqueness and avoid "session taken over" errors
 	uniqueClientID := fmt.Sprintf("%s-%d", clientID, rand.Intn(100000))
 
@@ -43,35 +46,30 @@ func NewSubscriber(brokerURL string, clientID string, pool *pgxpool.Pool, topic 
 	opts.SetKeepAlive(30 * time.Second)
 	opts.SetResumeSubs(true)
 
-	// Optional: username/password from env
-	if u := os.Getenv("MQTT_USERNAME"); u != "" {
-		opts.SetUsername(u)
-		opts.SetPassword(os.Getenv("MQTT_PASSWORD"))
-	}
-
 	sub := &Subscriber{
 		pool:  pool,
 		topic: topic,
 		qos:   0, // Use QoS 0 for simplicity
+		log:   log,
 	}
 
 	// message handler
 	opts.OnConnect = func(c mqtt.Client) {
-		logger.Infof("Connected to MQTT broker %s", brokerURL)
+		log.Infof("Connected to MQTT broker %s", brokerURL)
 		// subscribe
 		if token := c.Subscribe(sub.topic, sub.qos, sub.onMessage); token.Wait() && token.Error() != nil {
-			logger.Errorf("mqtt subscribe error: %v", token.Error())
+			log.Errorf("mqtt subscribe error: %v", token.Error())
 		} else {
-			logger.Infof("Subscribed to topic: %s", sub.topic)
+			log.Infof("Subscribed to topic: %s", sub.topic)
 		}
 	}
 
 	opts.OnConnectionLost = func(c mqtt.Client, err error) {
-		logger.Warnf("MQTT connection lost: %v", err)
+		log.Warnf("MQTT connection lost: %v", err)
 	}
 
 	opts.OnReconnecting = func(c mqtt.Client, opts *mqtt.ClientOptions) {
-		logger.Infof("MQTT reconnecting to %v", opts.Servers)
+		log.Infof("MQTT reconnecting to %v", opts.Servers)
 	}
 
 	client := mqtt.NewClient(opts)
@@ -90,15 +88,10 @@ func NewSubscriber(brokerURL string, clientID string, pool *pgxpool.Pool, topic 
 }
 
 func (s *Subscriber) onMessage(_ mqtt.Client, msg mqtt.Message) {
-	logger.Infof("MQTT msg received on topic %s", msg.Topic())
+	topic := msg.Topic()
 
-	logger.Infof(
-		"MQTT message received | topic=%s | qos=%d | retained=%t | payload=%s",
-		msg.Topic(),
-		msg.Qos(),
-		msg.Retained(),
-		string(msg.Payload()),
-	)
+	s.log.Debugf("MQTT message received | topic=%s | qos=%d | retained=%t", topic, msg.Qos(), msg.Retained())
+	middleware.RecordMQTTMessageReceived(topic)
 
 	// Parse incoming JSON into DevicePayload
 	var payload models.DevicePayload
@@ -143,7 +136,8 @@ func (s *Subscriber) onMessage(_ mqtt.Client, msg mqtt.Message) {
 				}
 			}
 		} else {
-			logger.Errorf("failed to parse message payload: %v", err)
+			s.log.WithError(apperrors.Wrap(err, apperrors.ErrCodeDataParsing, "Failed to parse MQTT payload")).Error("Message parsing failed")
+			middleware.RecordMQTTMessageProcessed(topic, false)
 			return
 		}
 	} else {
@@ -167,8 +161,11 @@ func (s *Subscriber) onMessage(_ mqtt.Client, msg mqtt.Message) {
 	defer cancel()
 
 	if err := s.repo.InsertGatewayTelemetry(ctx, &payload); err != nil {
-		logger.Errorf("failed to insert gateway telemetry: %v", err)
+		s.log.WithError(err).WithField("gateway_id", payload.GatewayID).Error("Failed to insert gateway telemetry")
+		middleware.RecordMQTTMessageProcessed(topic, false)
 		// don't return - still attempt optimizer inserts
+	} else {
+		middleware.RecordMQTTMessageProcessed(topic, true)
 	}
 
 	// Insert each optimizer telemetry
