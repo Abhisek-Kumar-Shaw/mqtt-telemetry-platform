@@ -77,7 +77,7 @@ func (h *Handler) getHealth() HealthResponse {
 	return HealthResponse{
 		Status:    status,
 		Services:  services,
-		Uptime:    0, // Will be set by caller if needed
+		Uptime:    0, 
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 	}
 }

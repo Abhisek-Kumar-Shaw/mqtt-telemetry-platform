@@ -14,7 +14,6 @@ import (
 	"github.com/climatenextgen/POC_code/pkg/config"
 	apperrors "github.com/climatenextgen/POC_code/pkg/errors"
 	"github.com/climatenextgen/POC_code/pkg/health"
-	"github.com/climatenextgen/POC_code/pkg/migrations"
 	"github.com/gorilla/mux"
 	"github.com/sirupsen/logrus"
 )
@@ -54,15 +53,6 @@ func main() {
 	}
 	defer pool.Close()
 	log.Info("Connected to PostgreSQL successfully")
-
-	// ============================================
-	// STEP 2A: Run Database Migrations
-	// ============================================
-	log.Info("Running database migrations...")
-	if err := migrations.Run(dbURL); err != nil {
-		log.Fatalf("Migration failed: %v", err)
-	}
-	log.Info("Migrations completed successfully")
 
 	// ============================================
 	// STEP 3: Setup Health Check Handler

@@ -87,7 +87,6 @@ See environment variables in Quick Start section.
 
 ## Production Deployment
 
-1. Database migrations (Phase 6)
 2. Unit tests (Phase 7)
 3. Integration tests (Phase 8)
 4. Code quality checks (Phase 9)

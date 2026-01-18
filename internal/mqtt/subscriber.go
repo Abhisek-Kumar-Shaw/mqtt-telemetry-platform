@@ -49,7 +49,7 @@ func NewSubscriber(brokerURL string, clientID string, pool *pgxpool.Pool, topic 
 	sub := &Subscriber{
 		pool:  pool,
 		topic: topic,
-		qos:   0, // Use QoS 0 for simplicity
+		qos:   0, 
 		log:   log,
 	}
 
