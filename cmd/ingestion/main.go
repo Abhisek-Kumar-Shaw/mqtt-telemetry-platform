@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -10,137 +11,146 @@ import (
 
 	"github.com/climatenextgen/POC_code/internal/database"
 	"github.com/climatenextgen/POC_code/internal/mqtt"
-	"github.com/climatenextgen/POC_code/pkg/logger"
+	"github.com/climatenextgen/POC_code/pkg/config"
+	apperrors "github.com/climatenextgen/POC_code/pkg/errors"
+	"github.com/climatenextgen/POC_code/pkg/health"
+	"github.com/gorilla/mux"
+	"github.com/sirupsen/logrus"
 )
 
+var log = logrus.New()
+
+func init() {
+	log.SetFormatter(&logrus.JSONFormatter{})
+	log.SetOutput(os.Stdout)
+}
+
 func main() {
-	// Set log level from env
-	logLevel := os.Getenv("LOG_LEVEL")
-	if logLevel == "" {
-		logLevel = "info"
-	}
-	logger.SetLevel(logLevel)
-
-	logger.Info("Starting Next Gen Ingestion Service")
-
 	// ============================================
-	// STEP 1: Build Database URL
+	// STEP 1: Load Configuration
 	// ============================================
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		user := os.Getenv("DB_USER")
-		if user == "" {
-			user = "iot_user"
-		}
-		pass := os.Getenv("DB_PASSWORD")
-		if pass == "" {
-			pass = "iot_password"
-		}
-		host := os.Getenv("DB_HOST")
-		if host == "" {
-			host = "localhost"
-		}
-		port := os.Getenv("DB_PORT")
-		if port == "" {
-			port = "5432"
-		}
-		dbname := os.Getenv("DB_NAME")
-		if dbname == "" {
-			dbname = "iot_platform"
-		}
-		dbURL = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", user, pass, host, port, dbname)
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("Failed to load configuration: %v", err)
 	}
 
-	logger.Infof("Database:  %s (password masked)", maskPassword(dbURL))
+	// Set log level
+	setLogLevel(cfg.Log.Level)
+	log.Infof("Starting Next Gen Ingestion Service (v1.0.0)")
+	log.Infof("Configuration loaded successfully")
 
 	// ============================================
-	// STEP 2: Get MQTT Configuration
+	// STEP 2: Connect to PostgreSQL
 	// ============================================
-	brokerURL := os.Getenv("MQTT_BROKER")
-	if brokerURL == "" {
-		brokerURL = "tcp://localhost:1883"
-	}
-	logger.Infof("MQTT Broker: %s", brokerURL)
-
-	clientID := os.Getenv("MQTT_CLIENT_ID")
-	if clientID == "" {
-		clientID = "nextgen-ingestion"
-	}
-	logger.Infof("MQTT Client ID: %s", clientID)
-
-	topic := os.Getenv("MQTT_TOPIC")
-	println("MQTT_TOPIC:", topic)
-	if topic == "" {
-		topic = "devices/+/telemetry"
-	}
-	logger.Infof("MQTT Topic: %s", topic)
-
-	// ============================================
-	// STEP 3: Connect to PostgreSQL with Pool
-	// ============================================
+	dbURL := cfg.Database.GetURL()
+	log.Info("Connecting to PostgreSQL...")
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	logger.Info("Connecting to PostgreSQL...")
 	pool, err := database.NewPool(ctx, dbURL)
 	if err != nil {
-		logger.Fatalf("Failed to create database pool: %v", err)
+		log.Fatalf("Failed to create database pool: %v", apperrors.Wrap(err, apperrors.ErrCodeDatabase, "Database connection failed"))
 	}
 	defer pool.Close()
+	log.Info("Connected to PostgreSQL successfully")
 
-	logger.Info("Connected to PostgreSQL successfully")
+	// ============================================
+	// STEP 3: Setup Health Check Handler
+	// ============================================
+	healthHandler := health.NewHandler(pool)
 
 	// ============================================
 	// STEP 4: Create MQTT Subscriber
 	// ============================================
-	logger.Info("Connecting to MQTT broker...")
-	subscriber, err := mqtt.NewSubscriber(brokerURL, clientID, pool, topic)
+	log.Infof("Connecting to MQTT broker at %s...", cfg.MQTT.BrokerURL)
+	subscriber, err := mqtt.NewSubscriber(cfg.MQTT.BrokerURL, cfg.MQTT.ClientID, pool, cfg.MQTT.Topic, log)
 	if err != nil {
-		logger.Fatalf(" Failed to create MQTT subscriber: %v", err)
+		log.Fatalf("Failed to create MQTT subscriber: %v", apperrors.Wrap(err, apperrors.ErrCodeMQTT, "MQTT connection failed"))
 	}
 	defer subscriber.Close()
 
+	// Update health status when MQTT connects
+	healthHandler.SetMQTTStatus(true)
+	log.Infof("Connected to MQTT broker successfully")
+
 	// ============================================
-	// STEP 5: Setup Graceful Shutdown
+	// STEP 5: Setup HTTP Server for Health & Metrics
+	// ============================================
+	router := mux.NewRouter()
+	router.Handle("/health", healthHandler).Methods("GET")
+	router.Handle("/ready", healthHandler).Methods("GET")
+
+	httpServer := &http.Server{
+		Addr:    fmt.Sprintf(":%d", cfg.Server.Port),
+		Handler: router,
+	}
+
+	go func() {
+		log.Infof("Starting HTTP server on port %d", cfg.Server.Port)
+		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Errorf("HTTP server error: %v", err)
+		}
+	}()
+
+	// ============================================
+	// STEP 6: Setup Graceful Shutdown
 	// ============================================
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 
 	// Display startup banner
-	logger.Info("")
-	logger.Info("╔════════════════════════════════════════════╗")
-	logger.Info("║   NEXT GEN INGESTION SERVICE RUNNING       ║")
-	logger.Info("╠════════════════════════════════════════════╣")
-	logger.Info(fmt.Sprintf("║ Topic: %-33s ║", topic))
-	logger.Info(fmt.Sprintf("║ Broker: %-32s ║", brokerURL))
-	logger.Info(fmt.Sprintf("║ Database: %-30s ║", "iot_platform"))
-	logger.Info("║                                            ║")
-	logger.Info("║ Listening for device telemetry...          ║")
-	logger.Info("╚════════════════════════════════════════════╝")
-	logger.Info("")
+	log.Info("")
+	log.Info("╔════════════════════════════════════════════╗")
+	log.Info("║   NEXT GEN INGESTION SERVICE RUNNING       ║")
+	log.Info("╠════════════════════════════════════════════╣")
+	log.Infof("║ Topic: %-33s ║", cfg.MQTT.Topic)
+	log.Infof("║ Broker: %-32s ║", cfg.MQTT.BrokerURL)
+	log.Infof("║ Database: %-30s ║", cfg.Database.Host)
+	log.Info("║                                            ║")
+	log.Info("║ Listening for device telemetry...          ║")
+	log.Info("╚════════════════════════════════════════════╝")
+	log.Info("")
 
 	// ============================================
-	// STEP 6: Block Until Shutdown Signal
+	// STEP 7: Block Until Shutdown Signal
 	// ============================================
 	<-stop
 
-	logger.Info("")
-	logger.Info("Shutdown signal received")
-	logger.Info("Closing connections...")
-	time.Sleep(100 * time.Millisecond) // Allow final logs to flush
-	logger.Info("Ingestion service stopped gracefully")
+	log.Info("")
+	log.Info("Shutdown signal received, gracefully shutting down...")
+
+	// Shutdown HTTP server
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		log.Errorf("HTTP server shutdown error: %v", err)
+	}
+
+	// Close MQTT connection
+	subscriber.Close()
+	log.Info("MQTT connection closed")
+
+	// Close database connection
+	pool.Close()
+	log.Info("Database connection closed")
+
+	log.Info("Ingestion service stopped gracefully")
 }
 
-// maskPassword masks the database password in URL for logging
-func maskPassword(dbURL string) string {
-	// Simple implementation:  find and mask password
-	// Format: postgres://user:password@host:port/db
-	if len(dbURL) < 20 {
-		return "***"
+// setLogLevel sets the logrus log level
+func setLogLevel(level string) {
+	switch level {
+	case "debug":
+		log.SetLevel(logrus.DebugLevel)
+	case "info":
+		log.SetLevel(logrus.InfoLevel)
+	case "warn":
+		log.SetLevel(logrus.WarnLevel)
+	case "error":
+		log.SetLevel(logrus.ErrorLevel)
+	case "fatal":
+		log.SetLevel(logrus.FatalLevel)
+	default:
+		log.SetLevel(logrus.InfoLevel)
 	}
-	// Return first 30 chars + ...  to hide password
-	if len(dbURL) > 50 {
-		return dbURL[:30] + "..." + dbURL[len(dbURL)-10:]
-	}
-	return dbURL[:20] + "***"
 }
