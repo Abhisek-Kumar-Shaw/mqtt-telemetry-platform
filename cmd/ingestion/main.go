@@ -9,21 +9,16 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/climatenextgen/POC_code/internal/config"
 	"github.com/climatenextgen/POC_code/internal/database"
+	"github.com/climatenextgen/POC_code/internal/database/repositories"
 	"github.com/climatenextgen/POC_code/internal/mqtt"
-	"github.com/climatenextgen/POC_code/pkg/config"
-	apperrors "github.com/climatenextgen/POC_code/pkg/errors"
+	"github.com/climatenextgen/POC_code/internal/mqtt/handlers"
+	"github.com/climatenextgen/POC_code/internal/mqtt/router"
 	"github.com/climatenextgen/POC_code/pkg/health"
+	"github.com/climatenextgen/POC_code/pkg/logger"
 	"github.com/gorilla/mux"
-	"github.com/sirupsen/logrus"
 )
-
-var log = logrus.New()
-
-func init() {
-	log.SetFormatter(&logrus.JSONFormatter{})
-	log.SetOutput(os.Stdout)
-}
 
 func main() {
 	// ============================================
@@ -31,60 +26,127 @@ func main() {
 	// ============================================
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("Failed to load configuration: %v", err)
+		fmt.Fprintf(os.Stderr, "Failed to load configuration: %v\n", err)
+		os.Exit(1)
 	}
 
-	// Set log level
-	setLogLevel(cfg.Log.Level)
-	log.Infof("Starting Next Gen Ingestion Service (v1.0.0)")
-	log.Infof("Configuration loaded successfully")
+	// ============================================
+	// STEP 2: Setup Logger
+	// ============================================
+	log := logger.NewLogger(cfg.Log.Level)
+	log.Infof("Starting Next Gen Ingestion Service (v2.0.0)")
+	log.Infof("Log level: %s", cfg.Log.Level)
 
 	// ============================================
-	// STEP 2: Connect to PostgreSQL
+	// STEP 3: Connect to PostgreSQL
 	// ============================================
+	log.Infof("Connecting to PostgreSQL...")
 	dbURL := cfg.Database.GetURL()
-	log.Info("Connecting to PostgreSQL...")
+
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
 	pool, err := database.NewPool(ctx, dbURL)
 	if err != nil {
-		log.Fatalf("Failed to create database pool: %v", apperrors.Wrap(err, apperrors.ErrCodeDatabase, "Database connection failed"))
+		log.Fatalf("Failed to create database pool: %v", err)
 	}
 	defer pool.Close()
-	log.Info("Connected to PostgreSQL successfully")
+	log.Infof("✓ Connected to PostgreSQL successfully")
 
 	// ============================================
-	// STEP 3: Setup Health Check Handler
+	// STEP 4: Initialize Repositories
 	// ============================================
-	healthHandler := health.NewHandler(pool)
+	log.Infof("Initializing repositories...")
+
+	// Hierarchy repositories
+	stateRepo := repositories.NewStateRepository(pool)
+	locationRepo := repositories.NewLocationRepository(pool)
+	gatewayRepo := repositories.NewGatewayRepository(pool)
+
+	// Device repositories
+	meterRepo := repositories.NewMeterRepository(pool)
+	optimizerRepo := repositories.NewOptimizerRepository(pool)
+
+	// Telemetry repositories
+	telemetry1PhaseRepo := repositories.NewTelemetry1PhaseRepository(pool, log)
+	telemetry3PhasePhaseRepo := repositories.NewTelemetry3PhasePhaseRepository(pool, log)
+	telemetry3PhaseTotalRepo := repositories.NewTelemetry3PhaseTotalRepository(pool, log)
+	telemetryGatewayRepo := repositories.NewTelemetryGatewayRepository(pool, log)
+	telemetryOptimizerRepo := repositories.NewTelemetryOptimizerRepository(pool, log)
+
+	log.Infof("✓ Repositories initialized")
 
 	// ============================================
-	// STEP 4: Create MQTT Subscriber
+	// STEP 5: Initialize Handlers
 	// ============================================
-	log.Infof("Connecting to MQTT broker at %s...", cfg.MQTT.BrokerURL)
-	subscriber, err := mqtt.NewSubscriber(cfg.MQTT.BrokerURL, cfg.MQTT.ClientID, pool, cfg.MQTT.Topic, log)
+	log.Infof("Initializing MQTT handlers...")
+
+	meter1PhaseHandler := handlers.NewMeter1PhaseHandler(
+		telemetry1PhaseRepo, meterRepo, gatewayRepo, locationRepo, stateRepo, log,
+	)
+
+	meter3PhaseHandler := handlers.NewMeter3PhaseHandler(
+		telemetry3PhasePhaseRepo, telemetry3PhaseTotalRepo, meterRepo, gatewayRepo, locationRepo, stateRepo, log,
+	)
+
+	gatewayHandler := handlers.NewGatewayHandler(
+		gatewayRepo, telemetryGatewayRepo, telemetryOptimizerRepo, optimizerRepo, locationRepo, stateRepo, log,
+	)
+
+	log.Infof("✓ Handlers initialized")
+
+	// ============================================
+	// STEP 6: Initialize Topic Router
+	// ============================================
+	log.Infof("Initializing topic router...")
+
+	topicRouter := router.NewTopicRouter(
+		meter1PhaseHandler,
+		meter3PhaseHandler,
+		gatewayHandler,
+		log,
+	)
+
+	log.Infof("✓ Topic router initialized")
+
+	// ============================================
+	// STEP 7: Create MQTT Subscriber
+	// ============================================
+	log.Infof("Connecting to MQTT broker at %s.. .", cfg.MQTT.BrokerURL)
+
+	println(topicRouter, "hello world", err)
+	subscriber, err := mqtt.NewSubscriber(cfg.MQTT.BrokerURL, cfg.MQTT.ClientID, topicRouter, log)
 	if err != nil {
-		log.Fatalf("Failed to create MQTT subscriber: %v", apperrors.Wrap(err, apperrors.ErrCodeMQTT, "MQTT connection failed"))
+		log.Fatalf("Failed to create MQTT subscriber: %v", err)
 	}
 	defer subscriber.Close()
 
-	// Update health status when MQTT connects
-	healthHandler.SetMQTTStatus(true)
-	log.Infof("Connected to MQTT broker successfully")
+	// Subscribe to topics
+	if err := subscriber.Subscribe(); err != nil {
+		log.Fatalf("Failed to subscribe to MQTT topics: %v", err)
+	}
+
+	log.Infof("✓ Connected to MQTT broker and subscribed to topics")
 
 	// ============================================
-	// STEP 5: Setup HTTP Server for Health & Metrics
+	// STEP 8: Setup Health Check Handler
 	// ============================================
-	router := mux.NewRouter()
-	router.Handle("/health", healthHandler).Methods("GET")
-	router.Handle("/ready", healthHandler).Methods("GET")
+	healthHandler := health.NewHandler(pool)
+	healthHandler.SetMQTTStatus(subscriber.IsConnected())
+
+	// ============================================
+	// STEP 9: Setup HTTP Server for Health Checks
+	// ============================================
+	httpRouter := mux.NewRouter()
+	httpRouter.Handle("/health", healthHandler).Methods("GET")
+	httpRouter.Handle("/ready", healthHandler).Methods("GET")
 
 	httpServer := &http.Server{
 		Addr:    fmt.Sprintf(":%d", cfg.Server.Port),
-		Handler: router,
+		Handler: httpRouter,
 	}
 
+	// Start HTTP server in a goroutine
 	go func() {
 		log.Infof("Starting HTTP server on port %d", cfg.Server.Port)
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -93,64 +155,62 @@ func main() {
 	}()
 
 	// ============================================
-	// STEP 6: Setup Graceful Shutdown
+	// STEP 10: Display Banner
+	// ============================================
+	displayBanner(cfg)
+
+	// ============================================
+	// STEP 11: Setup Graceful Shutdown
 	// ============================================
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 
-	// Display startup banner
-	log.Info("")
-	log.Info("╔════════════════════════════════════════════╗")
-	log.Info("║   NEXT GEN INGESTION SERVICE RUNNING       ║")
-	log.Info("╠════════════════════════════════════════════╣")
-	log.Infof("║ Topic: %-33s ║", cfg.MQTT.Topic)
-	log.Infof("║ Broker: %-32s ║", cfg.MQTT.BrokerURL)
-	log.Infof("║ Database: %-30s ║", cfg.Database.Host)
-	log.Info("║                                            ║")
-	log.Info("║ Listening for device telemetry...          ║")
-	log.Info("╚════════════════════════════════════════════╝")
-	log.Info("")
-
-	// ============================================
-	// STEP 7: Block Until Shutdown Signal
-	// ============================================
+	// Block until shutdown signal received
 	<-stop
 
-	log.Info("")
-	log.Info("Shutdown signal received, gracefully shutting down...")
+	log.Infof("")
+	log.Infof("Shutdown signal received, gracefully shutting down...")
 
 	// Shutdown HTTP server
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		log.Errorf("HTTP server shutdown error: %v", err)
 	}
 
-	// Close MQTT connection
+	// Close MQTT subscriber
 	subscriber.Close()
-	log.Info("MQTT connection closed")
+	log.Infof("MQTT connection closed")
 
 	// Close database connection
 	pool.Close()
-	log.Info("Database connection closed")
+	log.Infof("Database connection closed")
 
-	log.Info("Ingestion service stopped gracefully")
+	log.Infof("✓ Ingestion service stopped gracefully")
 }
 
-// setLogLevel sets the logrus log level
-func setLogLevel(level string) {
-	switch level {
-	case "debug":
-		log.SetLevel(logrus.DebugLevel)
-	case "info":
-		log.SetLevel(logrus.InfoLevel)
-	case "warn":
-		log.SetLevel(logrus.WarnLevel)
-	case "error":
-		log.SetLevel(logrus.ErrorLevel)
-	case "fatal":
-		log.SetLevel(logrus.FatalLevel)
-	default:
-		log.SetLevel(logrus.InfoLevel)
-	}
+func displayBanner(cfg *config.Config) {
+	log := logger.NewLogger(cfg.Log.Level)
+
+	log.Infof("")
+	log.Infof("╔════════════════════════════════════════════════════════════════════╗")
+	log.Infof("║                                                                    ║")
+	log.Infof("║     NEXT GEN INGESTION SERVICE RUNNING (v2.0.0)                   ║")
+	log.Infof("║                                                                    ║")
+	log.Infof("╠════════════════════════════════════════════════════════════════════╣")
+	log.Infof("║                                                                    ║")
+	log.Infof("║  MQTT Topics Subscribed:                                          ║")
+	log.Infof("║    ✓ devices/+/1meter                                             ║")
+	log.Infof("║    ✓ devices/+/3meter                                             ║")
+	log.Infof("║    ✓ devices/+/telemetry                                          ║")
+	log.Infof("║                                                                    ║")
+	log.Infof("║  MQTT Broker: %-56s ║", cfg.MQTT.BrokerURL)
+	log.Infof("║  Database:     %-56s ║", cfg.Database.Host)
+	log.Infof("║  HTTP Port:   %-56d ║", cfg.Server.Port)
+	log.Infof("║                                                                    ║")
+	log.Infof("║  Status:  Listening for device & meter telemetry...                 ║")
+	log.Infof("║                                                                    ║")
+	log.Infof("╚════════════════════════════════════════════════════════════════════╝")
+	log.Infof("")
 }

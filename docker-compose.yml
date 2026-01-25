@@ -78,9 +78,8 @@ services:
       DB_USER: iot_user
       DB_PASSWORD: iot_password
       DB_NAME: iot_platform
-      MQTT_BROKER: tcp://mosquitto:1883
+      MQTT_BROKER_URL: tcp://mosquitto:1883
       MQTT_CLIENT_ID: nextgen-ingestion
-      MQTT_TOPIC: "devices/+/telemetry"
       LOG_LEVEL: debug
     depends_on:
       postgres:

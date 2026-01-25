@@ -11,96 +11,73 @@ import (
 
 // Handler handles health check requests
 type Handler struct {
-	db            *pgxpool.Pool
-	mqttConnected bool
+	pool           *pgxpool.Pool
+	mqttConnected  bool
+	startTime      time.Time
 }
 
 // NewHandler creates a new health check handler
-func NewHandler(db *pgxpool.Pool) *Handler {
+func NewHandler(pool *pgxpool.Pool) *Handler {
 	return &Handler{
-		db:            db,
-		mqttConnected: false,
+		pool:      pool,
+		startTime: time.Now(),
 	}
-}
-
-// SetMQTTStatus sets MQTT connection status
-func (h *Handler) SetMQTTStatus(connected bool) {
-	h.mqttConnected = connected
-}
-
-// ServeHTTP handles health check HTTP requests
-func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	health := h.getHealth()
-
-	statusCode := http.StatusOK
-	if health.Status != "healthy" {
-		statusCode = http.StatusServiceUnavailable
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(health)
 }
 
 // HealthResponse represents the health check response
 type HealthResponse struct {
 	Status    string                 `json:"status"`
-	Services  map[string]ServiceInfo `json:"services"`
-	Uptime    float64                `json:"uptime_seconds"`
 	Timestamp string                 `json:"timestamp"`
+	Uptime    string                 `json:"uptime"`
+	Services  map[string]interface{} `json:"services"`
 }
 
-// ServiceInfo represents individual service health
-type ServiceInfo struct {
-	Status  string `json:"status"`
-	Message string `json:"message,omitempty"`
-}
-
-func (h *Handler) getHealth() HealthResponse {
-	status := "healthy"
-	services := make(map[string]ServiceInfo)
+// ServeHTTP handles HTTP requests for health checks
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
 
 	// Check database
-	dbStatus := h.checkDatabase()
-	services["database"] = dbStatus
-	if dbStatus.Status != "healthy" {
-		status = "degraded"
-	}
-
-	// Check MQTT
-	mqttStatus := h.checkMQTT()
-	services["mqtt"] = mqttStatus
-	if mqttStatus.Status != "healthy" {
-		status = "degraded"
-	}
-
-	return HealthResponse{
-		Status:    status,
-		Services:  services,
-		Uptime:    0, 
-		Timestamp: time.Now().UTC().Format(time.RFC3339),
-	}
-}
-
-func (h *Handler) checkDatabase() ServiceInfo {
+	dbHealthy := false
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	if err := h.db.Ping(ctx); err != nil {
-		return ServiceInfo{
-			Status:  "unhealthy",
-			Message: "Database ping failed: " + err.Error(),
-		}
+	if err := h.pool.Ping(ctx); err == nil {
+		dbHealthy = true
 	}
-	return ServiceInfo{Status: "healthy"}
+
+	// Check MQTT
+	mqttHealthy := h.mqttConnected
+
+	// Determine overall status
+	overallStatus := "healthy"
+	if !dbHealthy || !mqttHealthy {
+		overallStatus = "degraded"
+		if !dbHealthy && ! mqttHealthy {
+			overallStatus = "unhealthy"
+			w.WriteHeader(http.StatusServiceUnavailable)
+		} else {
+			w.WriteHeader(http.StatusOK)
+		}
+	} else {
+		w.WriteHeader(http.StatusOK)
+	}
+
+	uptime := time.Since(h. startTime).String()
+
+	response := HealthResponse{
+		Status:    overallStatus,
+		Timestamp: time.Now().UTC().Format(time.RFC3339),
+		Uptime:    uptime,
+		Services:  map[string]interface{}{
+			"database": map[string]bool{"healthy": dbHealthy},
+			"mqtt":     map[string]bool{"healthy": mqttHealthy},
+		},
+	}
+
+	json.NewEncoder(w).Encode(response)
 }
 
-func (h *Handler) checkMQTT() ServiceInfo {
-	if h.mqttConnected {
-		return ServiceInfo{Status: "healthy"}
-	}
-	return ServiceInfo{
-		Status:  "unhealthy",
-		Message: "MQTT broker disconnected",
-	}
+// SetMQTTStatus updates MQTT connection status
+func (h *Handler) SetMQTTStatus(connected bool) {
+	h.mqttConnected = connected
 }
