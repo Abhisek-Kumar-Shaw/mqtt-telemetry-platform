@@ -3,6 +3,7 @@ package mqtt
 import (
 	"context"
 	"fmt"
+	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/climatenextgen/POC_code/internal/mqtt/config"
@@ -12,9 +13,9 @@ import (
 
 // Subscriber manages MQTT subscriptions
 type Subscriber struct {
-	client   mqtt.Client
-	router   *router.TopicRouter
-	logger   logger.Logger
+	client        mqtt.Client
+	router        *router.TopicRouter
+	logger        logger.Logger
 	subscriptions []string
 }
 
@@ -23,33 +24,55 @@ func NewSubscriber(
 	brokerURL string,
 	clientID string,
 	topicRouter *router.TopicRouter,
-	logger logger.Logger,
+	log logger.Logger,
 ) (*Subscriber, error) {
 	opts := mqtt.NewClientOptions()
 	opts.AddBroker(brokerURL)
 	opts.SetClientID(clientID)
+	
+	// IMPROVED: Better connection options
+	opts.SetKeepAlive(60 * time.Second)
+	opts.SetDefaultPublishHandler(func(client mqtt.Client, msg mqtt.Message) {
+		log.Debugf("Unhandled message on topic: %s", msg.Topic())
+	})
+	opts.SetPingTimeout(10 * time.Second)
+	opts.SetConnectTimeout(10 * time.Second)
+	opts.SetAutoReconnect(true)
+	opts.SetMaxReconnectInterval(10 * time.Second)
+	
 	opts.OnConnect = func(client mqtt.Client) {
-		logger.Infof("Connected to MQTT broker:  %s", brokerURL)
+		log.Infof("✓ Connected to MQTT broker: %s", brokerURL)
 	}
 	opts.OnConnectionLost = func(client mqtt.Client, err error) {
-		logger.Errorf("Lost connection to MQTT broker: %v", err)
+		log.Errorf("Lost connection to MQTT broker: %v", err)
+	}
+	opts.OnReconnecting = func(client mqtt.Client, opts *mqtt.ClientOptions) {
+		log.Warnf("Reconnecting to MQTT broker...")
 	}
 
+	log.Infof("Creating MQTT client for broker: %s", brokerURL)
 	client := mqtt.NewClient(opts)
-	// Connect to broker
+	
+	// Connect with better error handling
+	log.Infof("Attempting to connect to MQTT broker at %s...", brokerURL)
 	token := client.Connect()
-	if ! token.WaitTimeout(5000) {
-		return nil, fmt.Errorf("failed to connect to MQTT broker")
+	
+	// Wait for connection with 15 second timeout
+	if !token.WaitTimeout(15 * time.Second) {
+		return nil, fmt.Errorf("MQTT connection timeout: broker not responding within 15 seconds")
 	}
-	print(client, "**********")
+	
 	if token.Error() != nil {
-		return nil, token.Error()
+		return nil, fmt.Errorf("MQTT connection error: %w", token.Error())
 	}
+
+	log.Infof("✓ MQTT client connected successfully")
 
 	subscriber := &Subscriber{
 		client:        client,
 		router:        topicRouter,
-		logger:        logger,
+		logger:        log,
+		subscriptions: []string{},
 	}
 
 	return subscriber, nil
@@ -58,7 +81,7 @@ func NewSubscriber(
 // Subscribe subscribes to all required topics
 func (s *Subscriber) Subscribe() error {
 	topicConfig := config.GetTopicConfig()
-	
+
 	topics := []string{
 		topicConfig.Meter1Phase,
 		topicConfig.Meter3Phase,
@@ -66,14 +89,16 @@ func (s *Subscriber) Subscribe() error {
 	}
 
 	for _, topic := range topics {
+		s.logger.Infof("Subscribing to topic: %s", topic)
 		token := s.client.Subscribe(topic, 1, s.messageHandler)
-		if !token.WaitTimeout(5000) {
-			return fmt.Errorf("failed to subscribe to topic: %s", topic)
+		
+		if !token.WaitTimeout(5 * time.Second) {
+			return fmt.Errorf("subscription timeout for topic: %s", topic)
 		}
 		if token.Error() != nil {
-			return token.Error()
+			return fmt.Errorf("failed to subscribe to topic %s: %w", topic, token.Error())
 		}
-		s.logger.Infof("✓ Subscribed to topic:  %s", topic)
+		s.logger.Infof("✓ Subscribed to topic: %s", topic)
 		s.subscriptions = append(s.subscriptions, topic)
 	}
 
@@ -91,7 +116,7 @@ func (s *Subscriber) messageHandler(client mqtt.Client, msg mqtt.Message) {
 
 	// Route message to appropriate handler
 	if err := s.router.Route(ctx, topic, payload); err != nil {
-		s.logger. WithError(err).Errorf("Error routing message on topic: %s", topic)
+		s.logger.WithError(err).Errorf("Error routing message on topic: %s", topic)
 	}
 }
 

@@ -114,7 +114,6 @@ func main() {
 	// ============================================
 	log.Infof("Connecting to MQTT broker at %s.. .", cfg.MQTT.BrokerURL)
 
-	println(topicRouter, "hello world", err)
 	subscriber, err := mqtt.NewSubscriber(cfg.MQTT.BrokerURL, cfg.MQTT.ClientID, topicRouter, log)
 	if err != nil {
 		log.Fatalf("Failed to create MQTT subscriber: %v", err)

@@ -52,9 +52,9 @@ func (h *Meter1PhaseHandler) Handle(ctx context.Context, payload []byte) error {
 	}
 
 	// Extract meter ID (handle interface{})
-	meterID := utils. Int64FromInterface(p.MeterID)
+	meterID := utils.Int64FromInterface(p.MeterID)
 	if meterID == 0 {
-		h.logger. Warnf("Single-phase meter missing valid MeterID")
+		h.logger.Warnf("Single-phase meter missing valid MeterID")
 		return fmt.Errorf("missing valid MeterID")
 	}
 
