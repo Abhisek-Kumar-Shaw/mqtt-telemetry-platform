@@ -47,7 +47,7 @@ spec:
             secretKeyRef:
               name: postgres-secret
               key: database
-        - name: MQTT_BROKER
+        - name: MQTT_BROKER_URL
           value: "tcp://mosquitto:1883"
         - name: MQTT_CLIENT_ID
           valueFrom:

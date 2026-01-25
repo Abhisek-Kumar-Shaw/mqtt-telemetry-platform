@@ -99,7 +99,7 @@ func loadDatabaseConfig() DatabaseConfig {
 
 func loadMQTTConfig() MQTTConfig {
 	return MQTTConfig{
-		BrokerURL:      getEnv("MQTT_BROKER", "tcp://localhost:1883"),
+		BrokerURL:      getEnv("MQTT_BROKER_URL", "tcp://localhost:1883"),
 		ClientID:       getEnv("MQTT_CLIENT_ID", "nextgen-ingestion"),
 		Username:       os.Getenv("MQTT_USERNAME"),
 		Password:       os.Getenv("MQTT_PASSWORD"),
