@@ -126,6 +126,7 @@ CREATE INDEX idx_gateways_last_seen ON gateways(last_seen DESC);
 CREATE TABLE meters (
     meter_id BIGINT PRIMARY KEY,
     gateway_id VARCHAR(50) NOT NULL,
+    optimizer_id VARCHAR(50),
     meter_type INTEGER NOT NULL CHECK (meter_type IN (1, 3)),
     meter_code VARCHAR(50),
     meter_name VARCHAR(255),
@@ -147,6 +148,8 @@ CREATE TABLE meters (
 CREATE INDEX idx_meters_gateway ON meters(gateway_id);
 CREATE INDEX idx_meters_type ON meters(meter_type);
 CREATE INDEX idx_meters_status ON meters(status);
+CREATE INDEX idx_meters_optimizer_id ON meters(optimizer_id);
+
 
 -- ============================================
 -- STEP 6: OPTIMIZER (Climate control device)

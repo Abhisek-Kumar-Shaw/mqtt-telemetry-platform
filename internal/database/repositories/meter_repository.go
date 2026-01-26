@@ -9,7 +9,7 @@ import (
 
 // MeterRepository handles meter database operations
 type MeterRepository struct {
-	pool *pgxpool. Pool
+	pool *pgxpool.Pool
 }
 
 // NewMeterRepository creates a new meter repository
@@ -20,8 +20,8 @@ func NewMeterRepository(pool *pgxpool.Pool) *MeterRepository {
 // Upsert creates or updates meter master record
 func (r *MeterRepository) Upsert(ctx context.Context, meter *devices.Meter) error {
 	sql := `
-INSERT INTO meters (meter_id, gateway_id, meter_type, meter_code, meter_name, status)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO meters (meter_id, gateway_id, meter_type, meter_code, meter_name, optimizer_id, status)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (meter_id) DO UPDATE SET
     last_seen = NOW(),
     updated_at = NOW()
@@ -29,7 +29,7 @@ ON CONFLICT (meter_id) DO UPDATE SET
 
 	_, err := r.pool.Exec(ctx, sql,
 		meter.MeterID, meter.GatewayID, meter.MeterType,
-		meter.MeterCode, meter.MeterName, meter. Status,
+		meter.MeterCode, meter.MeterName, meter.Status, meter.OptimizerID,
 	)
 
 	return err
@@ -41,14 +41,16 @@ func (r *MeterRepository) GetByID(ctx context.Context, meterID int64) (*devices.
 
 	sql := `
 SELECT meter_id, gateway_id, meter_type, meter_code, meter_name, meter_model,
-       substation_id, status, last_seen, created_at, updated_at
+       substation_id, status, last_seen, created_at, updated_at, optimizer_id
 FROM meters WHERE meter_id = $1
 `
 
-	err := r.pool. QueryRow(ctx, sql, meterID).Scan(
+	err := r.pool.QueryRow(ctx, sql, meterID).Scan(
 		&meter.MeterID, &meter.GatewayID, &meter.MeterType, &meter.MeterCode,
 		&meter.MeterName, &meter.MeterModel, &meter.SubstationID, &meter.Status,
-		&meter.LastSeen, &meter.CreatedAt, &meter. UpdatedAt,
+		&meter.LastSeen, &meter.CreatedAt,
+		&meter.UpdatedAt,
+		&meter.OptimizerID,
 	)
 
 	if err != nil {

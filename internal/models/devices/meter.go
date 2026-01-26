@@ -11,7 +11,8 @@ const (
 type Meter struct {
 	MeterID          int64      `db:"meter_id"`
 	GatewayID        string     `db:"gateway_id"`
-	MeterType        int        `db:"meter_type"` // 1 or 3
+	OptimizerID      *string    `db:"optimizer_id"`
+	MeterType        int        `db:"meter_type"`
 	MeterCode        string     `db:"meter_code"`
 	MeterName        string     `db:"meter_name"`
 	MeterModel       string     `db:"meter_model"`
