@@ -42,12 +42,12 @@ func NewMeter1PhaseHandler(
 }
 
 // Handle processes single-phase meter MQTT message
-func (h *Meter1PhaseHandler) Handle(ctx context.Context, payload []byte) error {
+func (h *Meter1PhaseHandler) Handle(ctx context.Context, gatewayID string, payload []byte) error {
 	var p payloads.MeterPayload1Phase
 
 	// Unmarshal JSON
 	if err := json.Unmarshal(payload, &p); err != nil {
-		h. logger.WithError(err).Errorf("Failed to parse single-phase meter JSON")
+		h.logger.WithError(err).Errorf("Failed to parse single-phase meter JSON")
 		return fmt.Errorf("parse error: %w", err)
 	}
 
@@ -63,17 +63,17 @@ func (h *Meter1PhaseHandler) Handle(ctx context.Context, payload []byte) error {
 	// ========================================
 	// Get hierarchy from database
 	// ========================================
-	meter, err := h.meterRepo.GetByID(ctx, meterID)
-	if err != nil {
-		h.logger. WithError(err).Errorf("Failed to fetch meter %d", meterID)
-		return err
-	}
+	// meter, err := h.meterRepo.GetByID(ctx, meterID)
+	// if err != nil {
+	// 	h.logger. WithError(err).Errorf("Failed to fetch meter %d", meterID)
+	// 	return err
+	// }
 
-	gatewayID := meter.GatewayID
+	// gatewayID := meter.GatewayID
 
 	gateway, err := h.gatewayRepo.GetByID(ctx, gatewayID)
 	if err != nil {
-		h. logger.WithError(err).Errorf("Failed to fetch gateway %s", gatewayID)
+		h.logger.WithError(err).Errorf("Failed to fetch gateway %s", gatewayID)
 		return err
 	}
 
@@ -101,27 +101,27 @@ func (h *Meter1PhaseHandler) Handle(ctx context.Context, payload []byte) error {
 	// ========================================
 	// Build telemetry record
 	// ========================================
-	telemetry := &stored. Telemetry1Phase{
-		Time:            ts,
-		MeterID:          meterID,
-		GatewayID:       gatewayID,
-		LocationID:       locationID,
-		StateID:         stateID,
-		OrganizationID:  organizationID,
-		Voltage:         utils.ParseFloat(p.MeterData.Voltage),
-		Current:         utils.ParseFloat(p. MeterData.Current),
-		PowerFactor:     utils.ParseFloat(p.MeterData.PowerFactor),
-		ActivePower:     utils.ParseFloat(p.MeterData.KW),
-		ApparentPower:   utils. ParseFloat(p.MeterData.KVA),
-		EnergyKWH:       utils.ParseFloat(p.MeterData.KWH),
-		EnergyKVAH:      utils.ParseFloat(p.MeterData.KVAH),
-		DemandActive:    utils.ParseFloat(p.MeterData.DemandActive),
-		DemandReactive:  utils.ParseFloat(p.MeterData.DemandReactive),
-		DemandApparent:   utils.ParseFloat(p. MeterData.DemandApparent),
+	telemetry := &stored.Telemetry1Phase{
+		Time:           ts,
+		MeterID:        meterID,
+		GatewayID:      gatewayID,
+		LocationID:     locationID,
+		StateID:        stateID,
+		OrganizationID: organizationID,
+		Voltage:        utils.ParseFloat(p.MeterData.Voltage),
+		Current:        utils.ParseFloat(p.MeterData.Current),
+		PowerFactor:    utils.ParseFloat(p.MeterData.PowerFactor),
+		ActivePower:    utils.ParseFloat(p.MeterData.KW),
+		ApparentPower:  utils.ParseFloat(p.MeterData.KVA),
+		EnergyKWH:      utils.ParseFloat(p.MeterData.KWH),
+		EnergyKVAH:     utils.ParseFloat(p.MeterData.KVAH),
+		DemandActive:   utils.ParseFloat(p.MeterData.DemandActive),
+		DemandReactive: utils.ParseFloat(p.MeterData.DemandReactive),
+		DemandApparent: utils.ParseFloat(p.MeterData.DemandApparent),
 	}
 
 	// Insert into database
-	if err := h. repo1Phase.Insert(ctx, telemetry); err != nil {
+	if err := h.repo1Phase.Insert(ctx, telemetry); err != nil {
 		h.logger.WithError(err).Errorf("Failed to insert single-phase meter telemetry")
 		return err
 	}

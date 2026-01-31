@@ -17,7 +17,7 @@ import (
 type GatewayHandler struct {
 	gatewayRepo      *repositories.GatewayRepository
 	telemetryGWRepo  *repositories.TelemetryGatewayRepository
-	telemetryOptRepo *repositories. TelemetryOptimizerRepository
+	telemetryOptRepo *repositories.TelemetryOptimizerRepository
 	optimizerRepo    *repositories.OptimizerRepository
 	locationRepo     *repositories.LocationRepository
 	stateRepo        *repositories.StateRepository
@@ -27,7 +27,7 @@ type GatewayHandler struct {
 // NewGatewayHandler creates a new gateway handler
 func NewGatewayHandler(
 	gatewayRepo *repositories.GatewayRepository,
-	telemetryGWRepo *repositories. TelemetryGatewayRepository,
+	telemetryGWRepo *repositories.TelemetryGatewayRepository,
 	telemetryOptRepo *repositories.TelemetryOptimizerRepository,
 	optimizerRepo *repositories.OptimizerRepository,
 	locationRepo *repositories.LocationRepository,
@@ -46,17 +46,17 @@ func NewGatewayHandler(
 }
 
 // Handle processes gateway telemetry with multiple optimizer data
-func (h *GatewayHandler) Handle(ctx context.Context, payload []byte) error {
+func (h *GatewayHandler) Handle(ctx context.Context, gatewayID string, payload []byte) error {
 	var p payloads.GatewayPayload
 
-	if err := json. Unmarshal(payload, &p); err != nil {
+	if err := json.Unmarshal(payload, &p); err != nil {
 		h.logger.WithError(err).Errorf("Failed to parse gateway telemetry JSON")
 		return fmt.Errorf("parse error: %w", err)
 	}
 
 	// Validate required fields
 	if p.GatewayID == "" {
-		h.logger. Warnf("Gateway telemetry missing GatewayID")
+		h.logger.Warnf("Gateway telemetry missing GatewayID")
 		return fmt.Errorf("missing GatewayID")
 	}
 
@@ -72,7 +72,7 @@ func (h *GatewayHandler) Handle(ctx context.Context, payload []byte) error {
 		return err
 	}
 
-	locationID := gateway. LocationID
+	locationID := gateway.LocationID
 
 	location, err := h.locationRepo.GetByID(ctx, locationID)
 	if err != nil {
@@ -80,7 +80,7 @@ func (h *GatewayHandler) Handle(ctx context.Context, payload []byte) error {
 		return err
 	}
 
-	stateID := location. StateID
+	stateID := location.StateID
 
 	state, err := h.stateRepo.GetByID(ctx, stateID)
 	if err != nil {
@@ -89,35 +89,35 @@ func (h *GatewayHandler) Handle(ctx context.Context, payload []byte) error {
 	}
 
 	organizationID := state.OrganizationID
-	ts := utils.UnixToTimestampTZ(p. TimeStamp)
+	ts := utils.UnixToTimestampTZ(p.TimeStamp)
 
 	// ========================================
 	// Insert Gateway Telemetry
 	// ========================================
 	gatewayTelemetry := &stored.TelemetryGateway{
-		Time:            ts,
-		GatewayID:       p.GatewayID,
-		LocationID:      locationID,
-		StateID:         stateID,
-		OrganizationID:  organizationID,
-		KVAH:            utils.ParseFloat(p. KVAH),
-		KWH:             utils.ParseFloat(p.KWH),
-		PowerFactor:     utils.ParseFloat(p.PF),
-		Ph1Voltage:      utils.ParseFloat(p. Phases["Ph1"].Voltage),
-		Ph1Current:      utils.ParseFloat(p.Phases["Ph1"].Current),
-		Ph1ActivePower:  utils.ParseFloat(p.Phases["Ph1"].ActivePower),
+		Time:             ts,
+		GatewayID:        p.GatewayID,
+		LocationID:       locationID,
+		StateID:          stateID,
+		OrganizationID:   organizationID,
+		KVAH:             utils.ParseFloat(p.KVAH),
+		KWH:              utils.ParseFloat(p.KWH),
+		PowerFactor:      utils.ParseFloat(p.PF),
+		Ph1Voltage:       utils.ParseFloat(p.Phases["Ph1"].Voltage),
+		Ph1Current:       utils.ParseFloat(p.Phases["Ph1"].Current),
+		Ph1ActivePower:   utils.ParseFloat(p.Phases["Ph1"].ActivePower),
 		Ph1ApparentPower: utils.ParseFloat(p.Phases["Ph1"].ApparentPower),
-		Ph1PowerFactor:   utils.ParseFloat(p. Phases["Ph1"].PowerFactor),
-		Ph2Voltage:      utils.ParseFloat(p.Phases["Ph2"]. Voltage),
-		Ph2Current:      utils.ParseFloat(p. Phases["Ph2"].Current),
-		Ph2ActivePower:   utils.ParseFloat(p. Phases["Ph2"].ActivePower),
+		Ph1PowerFactor:   utils.ParseFloat(p.Phases["Ph1"].PowerFactor),
+		Ph2Voltage:       utils.ParseFloat(p.Phases["Ph2"].Voltage),
+		Ph2Current:       utils.ParseFloat(p.Phases["Ph2"].Current),
+		Ph2ActivePower:   utils.ParseFloat(p.Phases["Ph2"].ActivePower),
 		Ph2ApparentPower: utils.ParseFloat(p.Phases["Ph2"].ApparentPower),
-		Ph2PowerFactor:  utils.ParseFloat(p. Phases["Ph2"].PowerFactor),
-		Ph3Voltage:      utils.ParseFloat(p. Phases["Ph3"].Voltage),
-		Ph3Current:      utils.ParseFloat(p. Phases["Ph3"].Current),
-		Ph3ActivePower:  utils.ParseFloat(p. Phases["Ph3"].ActivePower),
-		Ph3ApparentPower: utils.ParseFloat(p.Phases["Ph3"]. ApparentPower),
-		Ph3PowerFactor:  utils.ParseFloat(p.Phases["Ph3"].PowerFactor),
+		Ph2PowerFactor:   utils.ParseFloat(p.Phases["Ph2"].PowerFactor),
+		Ph3Voltage:       utils.ParseFloat(p.Phases["Ph3"].Voltage),
+		Ph3Current:       utils.ParseFloat(p.Phases["Ph3"].Current),
+		Ph3ActivePower:   utils.ParseFloat(p.Phases["Ph3"].ActivePower),
+		Ph3ApparentPower: utils.ParseFloat(p.Phases["Ph3"].ApparentPower),
+		Ph3PowerFactor:   utils.ParseFloat(p.Phases["Ph3"].PowerFactor),
 	}
 
 	if err := h.telemetryGWRepo.Insert(ctx, gatewayTelemetry); err != nil {
@@ -135,7 +135,7 @@ func (h *GatewayHandler) Handle(ctx context.Context, payload []byte) error {
 		od := &p.OptimizerDetails[idx]
 
 		if od.OptimizerID == "" {
-			h.logger. Warnf("Optimizer missing OptimizerID, skipping")
+			h.logger.Warnf("Optimizer missing OptimizerID, skipping")
 			continue
 		}
 
@@ -146,13 +146,13 @@ func (h *GatewayHandler) Handle(ctx context.Context, payload []byte) error {
 		// Upsert optimizer master record
 		optimizer := &devices.Optimizer{
 			OptimizerID:     od.OptimizerID,
-			GatewayID:        p.GatewayID,
+			GatewayID:       p.GatewayID,
 			FirmwareVersion: od.FirmwareVersion,
 			Status:          "active",
 		}
 
 		if err := h.optimizerRepo.Upsert(ctx, optimizer); err != nil {
-			h. logger.WithError(err).Warnf("Failed to upsert optimizer %s", od.OptimizerID)
+			h.logger.WithError(err).Warnf("Failed to upsert optimizer %s", od.OptimizerID)
 			// Continue anyway - don't fail on optimizer master upsert
 		}
 
@@ -160,30 +160,30 @@ func (h *GatewayHandler) Handle(ctx context.Context, payload []byte) error {
 		optimizerTelemetry := &stored.TelemetryOptimizer{
 			Time:            optimizerTS,
 			OptimizerID:     od.OptimizerID,
-			GatewayID:       p. GatewayID,
+			GatewayID:       p.GatewayID,
 			LocationID:      locationID,
 			StateID:         stateID,
-			OrganizationID:   organizationID,
+			OrganizationID:  organizationID,
 			RoomTemperature: utils.ParseFloat(od.RoomTemperature),
 			RoomTempVoltage: utils.ParseFloat(od.RoomTempVoltage),
 			CoilTemperature: utils.ParseFloat(od.CoilTemperature),
 			CoilTempVoltage: utils.ParseFloat(od.CoilTempVoltage),
-			Humidity:        utils.ParseFloat(od. Humidity),
+			Humidity:        utils.ParseFloat(od.Humidity),
 			AcStatus:        od.AcStatus,
 			OptimizerMode:   od.OptimizerMode,
 			CompStatus:      od.CompStatus,
 		}
 
-		if err := h. telemetryOptRepo.Insert(ctx, optimizerTelemetry); err != nil {
+		if err := h.telemetryOptRepo.Insert(ctx, optimizerTelemetry); err != nil {
 			h.logger.WithError(err).Errorf("Failed to insert optimizer telemetry for %s", od.OptimizerID)
 			return err
 		}
 
-		h.logger. Debugf("✓ Inserted optimizer telemetry:  %s", od.OptimizerID)
+		h.logger.Debugf("✓ Inserted optimizer telemetry:  %s", od.OptimizerID)
 	}
 
 	h.logger.Infof("✓ Processed gateway telemetry: gateway_id=%s, optimizers=%d",
-		p. GatewayID, len(p.OptimizerDetails))
+		p.GatewayID, len(p.OptimizerDetails))
 
 	return nil
 }

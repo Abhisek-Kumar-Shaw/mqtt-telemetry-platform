@@ -34,7 +34,7 @@ func NewMeter3PhaseHandler(
 	logger logger.Logger,
 ) *Meter3PhaseHandler {
 	return &Meter3PhaseHandler{
-		repo3PhasePhase:  repo3PhasePhase,
+		repo3PhasePhase: repo3PhasePhase,
 		repo3PhaseTotal: repo3PhaseTotal,
 		meterRepo:       meterRepo,
 		gatewayRepo:     gatewayRepo,
@@ -45,11 +45,11 @@ func NewMeter3PhaseHandler(
 }
 
 // Handle processes three-phase meter MQTT message
-func (h *Meter3PhaseHandler) Handle(ctx context.Context, payload []byte) error {
+func (h *Meter3PhaseHandler) Handle(ctx context.Context, gatewayID string, payload []byte) error {
 	var p payloads.MeterPayload3Phase
 
 	if err := json.Unmarshal(payload, &p); err != nil {
-		h.logger. WithError(err).Errorf("Failed to parse three-phase meter JSON")
+		h.logger.WithError(err).Errorf("Failed to parse three-phase meter JSON")
 		return fmt.Errorf("parse error: %w", err)
 	}
 
@@ -65,23 +65,23 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, payload []byte) error {
 	// ========================================
 	// Get hierarchy from database
 	// ========================================
-	meter, err := h.meterRepo.GetByID(ctx, meterID)
-	if err != nil {
-		h.logger.WithError(err).Errorf("Failed to fetch meter %d", meterID)
-		return err
-	}
+	// meter, err := h.meterRepo.GetByID(ctx, meterID)
+	// if err != nil {
+	// 	h.logger.WithError(err).Errorf("Failed to fetch meter %d", meterID)
+	// 	return err
+	// }
 
-	gatewayID := meter. GatewayID
+	// gatewayID := meter.GatewayID
 
 	gateway, err := h.gatewayRepo.GetByID(ctx, gatewayID)
 	if err != nil {
-		h. logger.WithError(err).Errorf("Failed to fetch gateway")
+		h.logger.WithError(err).Errorf("Failed to fetch gateway %s", gatewayID)
 		return err
 	}
 
 	locationID := gateway.LocationID
 
-	location, err := h. locationRepo.GetByID(ctx, locationID)
+	location, err := h.locationRepo.GetByID(ctx, locationID)
 	if err != nil {
 		h.logger.WithError(err).Errorf("Failed to fetch location")
 		return err
@@ -89,13 +89,13 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, payload []byte) error {
 
 	stateID := location.StateID
 
-	state, err := h. stateRepo.GetByID(ctx, stateID)
+	state, err := h.stateRepo.GetByID(ctx, stateID)
 	if err != nil {
 		h.logger.WithError(err).Errorf("Failed to fetch state")
 		return err
 	}
 
-	organizationID := state. OrganizationID
+	organizationID := state.OrganizationID
 	ts := utils.UnixToTimestampTZ(p.Timestamp)
 
 	// ========================================
@@ -109,21 +109,21 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, payload []byte) error {
 
 	for phaseName, phaseData := range phases {
 		phaseTelemetry := &stored.Telemetry3PhasePhase{
-			Time:            ts,
-			MeterID:         meterID,
-			GatewayID:       gatewayID,
-			LocationID:      locationID,
-			StateID:          stateID,
-			OrganizationID:  organizationID,
-			Phase:           phaseName,
-			Voltage:          utils.ParseFloat(phaseData.Voltage),
-			Current:         utils.ParseFloat(phaseData.Current),
-			PowerFactor:     utils.ParseFloat(phaseData.PowerFactor),
-			ActivePower:     utils.ParseFloat(phaseData.KW),
-			ApparentPower:   utils.ParseFloat(phaseData.KVA),
+			Time:           ts,
+			MeterID:        meterID,
+			GatewayID:      gatewayID,
+			LocationID:     locationID,
+			StateID:        stateID,
+			OrganizationID: organizationID,
+			Phase:          phaseName,
+			Voltage:        utils.ParseFloat(phaseData.Voltage),
+			Current:        utils.ParseFloat(phaseData.Current),
+			PowerFactor:    utils.ParseFloat(phaseData.PowerFactor),
+			ActivePower:    utils.ParseFloat(phaseData.KW),
+			ApparentPower:  utils.ParseFloat(phaseData.KVA),
 		}
 
-		if err := h. repo3PhasePhase.Insert(ctx, phaseTelemetry); err != nil {
+		if err := h.repo3PhasePhase.Insert(ctx, phaseTelemetry); err != nil {
 			h.logger.WithError(err).Errorf("Failed to insert phase %s data", phaseName)
 			return err
 		}
@@ -132,26 +132,26 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, payload []byte) error {
 	// ========================================
 	// Insert total/aggregate data
 	// ========================================
-	totalTelemetry := &stored. Telemetry3PhaseTotal{
-		Time:            ts,
-		MeterID:         meterID,
-		GatewayID:       gatewayID,
-		LocationID:      locationID,
-		StateID:          stateID,
-		OrganizationID:  organizationID,
-		AvgVoltage:      utils. ParseFloat(p.MeterData.Total. AvgVoltage),
-		AvgCurrent:      utils.ParseFloat(p.MeterData.Total.AvgCurrent),
-		AvgPowerFactor:  utils.ParseFloat(p.MeterData. Total.AvgPowerFactor),
-		Frequency:       utils.ParseFloat(p.MeterData.Total. Frequency),
-		EnergyKWH:       utils.ParseFloat(p.MeterData.Total.KWH),
-		EnergyKVAH:      utils. ParseFloat(p.MeterData.Total.KVAH),
-		DemandActive:    utils.ParseFloat(p.MeterData.DemandActive),
-		DemandReactive:  utils.ParseFloat(p.MeterData. DemandReactive),
-		DemandApparent:  utils.ParseFloat(p.MeterData.DemandApparent),
+	totalTelemetry := &stored.Telemetry3PhaseTotal{
+		Time:           ts,
+		MeterID:        meterID,
+		GatewayID:      gatewayID,
+		LocationID:     locationID,
+		StateID:        stateID,
+		OrganizationID: organizationID,
+		AvgVoltage:     utils.ParseFloat(p.MeterData.Total.AvgVoltage),
+		AvgCurrent:     utils.ParseFloat(p.MeterData.Total.AvgCurrent),
+		AvgPowerFactor: utils.ParseFloat(p.MeterData.Total.AvgPowerFactor),
+		Frequency:      utils.ParseFloat(p.MeterData.Total.Frequency),
+		EnergyKWH:      utils.ParseFloat(p.MeterData.Total.KWH),
+		EnergyKVAH:     utils.ParseFloat(p.MeterData.Total.KVAH),
+		DemandActive:   utils.ParseFloat(p.MeterData.DemandActive),
+		DemandReactive: utils.ParseFloat(p.MeterData.DemandReactive),
+		DemandApparent: utils.ParseFloat(p.MeterData.DemandApparent),
 	}
 
-	if err := h. repo3PhaseTotal.Insert(ctx, totalTelemetry); err != nil {
-		h. logger.WithError(err).Errorf("Failed to insert three-phase total data")
+	if err := h.repo3PhaseTotal.Insert(ctx, totalTelemetry); err != nil {
+		h.logger.WithError(err).Errorf("Failed to insert three-phase total data")
 		return err
 	}
 

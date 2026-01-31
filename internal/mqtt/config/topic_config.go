@@ -10,8 +10,8 @@ type TopicConfig struct {
 // GetTopicConfig returns subscriber patterns
 func GetTopicConfig() TopicConfig {
 	return TopicConfig{
-		Meter1Phase:       "devices/+/1meter",
-		Meter3Phase:      "devices/+/3meter",
-		GatewayTelemetry: "devices/+/telemetry",
+		Meter1Phase:       "gt/sub/+/m1",
+		Meter3Phase:      "gt/sub/+/m3",
+		GatewayTelemetry: "gt/sub/+/gateway",
 	}
 }
