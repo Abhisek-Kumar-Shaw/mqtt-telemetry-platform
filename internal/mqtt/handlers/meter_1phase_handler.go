@@ -14,35 +14,26 @@ import (
 
 // Meter1PhaseHandler processes single-phase meter MQTT messages
 type Meter1PhaseHandler struct {
-	repo1Phase   *repositories.Telemetry1PhaseRepository
-	meterRepo    *repositories.MeterRepository
-	gatewayRepo  *repositories.GatewayRepository
-	locationRepo *repositories.LocationRepository
-	stateRepo    *repositories.StateRepository
-	logger       logger.Logger
+	repo1Phase *repositories.Telemetry1PhaseRepository
+	meterRepo  *repositories.MeterRepository
+	logger     logger.Logger
 }
 
 // NewMeter1PhaseHandler creates a new single-phase meter handler
 func NewMeter1PhaseHandler(
 	repo1Phase *repositories.Telemetry1PhaseRepository,
 	meterRepo *repositories.MeterRepository,
-	gatewayRepo *repositories.GatewayRepository,
-	locationRepo *repositories.LocationRepository,
-	stateRepo *repositories.StateRepository,
 	logger logger.Logger,
 ) *Meter1PhaseHandler {
 	return &Meter1PhaseHandler{
-		repo1Phase:   repo1Phase,
-		meterRepo:    meterRepo,
-		gatewayRepo:  gatewayRepo,
-		locationRepo: locationRepo,
-		stateRepo:    stateRepo,
-		logger:       logger,
+		repo1Phase: repo1Phase,
+		meterRepo:  meterRepo,
+		logger:     logger,
 	}
 }
 
 // Handle processes single-phase meter MQTT message
-func (h *Meter1PhaseHandler) Handle(ctx context.Context, gatewayID string, payload []byte) error {
+func (h *Meter1PhaseHandler) Handle(ctx context.Context, gatewayCode string, payload []byte) error {
 	var p payloads.MeterPayload1Phase
 
 	// Unmarshal JSON
@@ -51,49 +42,32 @@ func (h *Meter1PhaseHandler) Handle(ctx context.Context, gatewayID string, paylo
 		return fmt.Errorf("parse error: %w", err)
 	}
 
-	// Extract meter ID (handle interface{})
-	meterID := utils.Int64FromInterface(p.MeterID)
-	if meterID == 0 {
-		h.logger.Warnf("Single-phase meter missing valid MeterID")
-		return fmt.Errorf("missing valid MeterID")
+	meterCode := p.MeterCode // "M-003" from JSON
+
+	if meterCode == "" {
+		h.logger.Warnf("Meter missing code")
+		return fmt.Errorf("missing meter code")
 	}
 
-	h.logger.Debugf("Processing single-phase meter:  meter_id=%d", meterID)
+	h.logger.Infof("Processing single-phase meter: code=%s, gateway=%s", meterCode, gatewayCode)
 
-	// ========================================
-	// Get hierarchy from database
-	// ========================================
-	// meter, err := h.meterRepo.GetByID(ctx, meterID)
-	// if err != nil {
-	// 	h.logger. WithError(err).Errorf("Failed to fetch meter %d", meterID)
-	// 	return err
-	// }
-
-	// gatewayID := meter.GatewayID
-
-	gateway, err := h.gatewayRepo.GetByID(ctx, gatewayID)
+	//  OPTIMIZED: Single query gets all hierarchy data at once!
+	hierarchy, err := h.meterRepo.GetHierarchyByMeterCode(ctx, meterCode)
 	if err != nil {
-		h.logger.WithError(err).Errorf("Failed to fetch gateway %s", gatewayID)
+		h.logger.WithError(err).Errorf("Meter hierarchy not found: %s", meterCode)
 		return err
 	}
 
-	locationID := gateway.LocationID
-
-	location, err := h.locationRepo.GetByID(ctx, locationID)
-	if err != nil {
-		h.logger.WithError(err).Errorf("Failed to fetch location")
-		return err
+	if hierarchy.MeterType != 1 {
+		h.logger.Warnf("Meter %s is not single-phase (type=%d). Skipping. Use appropriate handler for type=%d",
+			meterCode, hierarchy.MeterType, hierarchy.MeterType)
+		return fmt.Errorf("meter type mismatch: expected 1-phase (1), got type %d", hierarchy.MeterType)
 	}
 
-	stateID := location.StateID
+	h.logger.Debugf("✓ Meter type validated: meter_code=%s is 1-phase", meterCode)
 
-	state, err := h.stateRepo.GetByID(ctx, stateID)
-	if err != nil {
-		h.logger.WithError(err).Errorf("Failed to fetch state")
-		return err
-	}
-
-	organizationID := state.OrganizationID
+	h.logger.Infof("Meter hierarchy found: meter_id=%d, gateway=%s, location=%d, state=%d, org=%d",
+		hierarchy.MeterID, hierarchy.GatewayID, hierarchy.LocationID, hierarchy.StateID, hierarchy.OrganizationID)
 
 	// Convert timestamp
 	ts := utils.UnixToTimestampTZ(p.Timestamp)
@@ -103,11 +77,11 @@ func (h *Meter1PhaseHandler) Handle(ctx context.Context, gatewayID string, paylo
 	// ========================================
 	telemetry := &stored.Telemetry1Phase{
 		Time:           ts,
-		MeterID:        meterID,
-		GatewayID:      gatewayID,
-		LocationID:     locationID,
-		StateID:        stateID,
-		OrganizationID: organizationID,
+		MeterID:        hierarchy.MeterID,
+		GatewayID:      hierarchy.GatewayID,
+		LocationID:     hierarchy.LocationID,
+		StateID:        hierarchy.StateID,
+		OrganizationID: hierarchy.OrganizationID,
 		Voltage:        utils.ParseFloat(p.MeterData.Voltage),
 		Current:        utils.ParseFloat(p.MeterData.Current),
 		PowerFactor:    utils.ParseFloat(p.MeterData.PowerFactor),
@@ -126,8 +100,8 @@ func (h *Meter1PhaseHandler) Handle(ctx context.Context, gatewayID string, paylo
 		return err
 	}
 
-	h.logger.Infof("✓ Processed single-phase meter: meter_id=%d, gateway_id=%s, org_id=%d",
-		meterID, gatewayID, organizationID)
+	h.logger.Infof(" Processed single-phase meter: meter_code=%s, meter_id=%d, gateway=%s, org_id=%d",
+		meterCode, hierarchy.MeterID, hierarchy.GatewayID, hierarchy.OrganizationID)
 
 	return nil
 }

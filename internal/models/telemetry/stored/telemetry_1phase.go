@@ -10,7 +10,6 @@ type Telemetry1Phase struct {
 	LocationID      int       `db:"location_id"`
 	StateID         int       `db:"state_id"`
 	OrganizationID  int       `db:"organization_id"`
-	
 	Voltage         *float64  `db:"voltage"`
 	Current         *float64  `db:"current"`
 	PowerFactor     *float64  `db:"power_factor"`

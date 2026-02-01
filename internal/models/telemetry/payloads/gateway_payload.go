@@ -2,7 +2,7 @@ package payloads
 
 // GatewayPayload represents incoming gateway telemetry JSON
 type GatewayPayload struct {
-	GatewayID        string            `json:"GatewayID"`
+	GatewayCode      string            `json:"GatewayCode"`
 	FirmwareVersion  string            `json:"Firmware_V"`
 	MeterID          string            `json:"meterID"`
 	TimeStamp        interface{}       `json:"TimeStamp"`

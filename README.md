@@ -74,12 +74,12 @@ docker-compose up -d
 
 ## Features
 
-- ✅ MQTT message ingestion
-- ✅ PostgreSQL time-series storage
-- ✅ Health checks & metrics
-- ✅ Structured logging
-- ✅ Graceful shutdown
-- ✅ Kubernetes-ready
+-  MQTT message ingestion
+-  PostgreSQL time-series storage
+-  Health checks & metrics
+-  Structured logging
+-  Graceful shutdown
+-  Kubernetes-ready
 
 ## Configuration
 

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/climatenextgen/POC_code/internal/mqtt/config"
 	"github.com/climatenextgen/POC_code/internal/mqtt/router"
 	"github.com/climatenextgen/POC_code/pkg/logger"
+	mqtt "github.com/eclipse/paho.mqtt.golang"
 )
 
 // Subscriber manages MQTT subscriptions
@@ -29,7 +29,7 @@ func NewSubscriber(
 	opts := mqtt.NewClientOptions()
 	opts.AddBroker(brokerURL)
 	opts.SetClientID(clientID)
-	
+
 	// IMPROVED: Better connection options
 	opts.SetKeepAlive(60 * time.Second)
 	opts.SetDefaultPublishHandler(func(client mqtt.Client, msg mqtt.Message) {
@@ -39,7 +39,7 @@ func NewSubscriber(
 	opts.SetConnectTimeout(10 * time.Second)
 	opts.SetAutoReconnect(true)
 	opts.SetMaxReconnectInterval(10 * time.Second)
-	
+
 	opts.OnConnect = func(client mqtt.Client) {
 		log.Infof("✓ Connected to MQTT broker: %s", brokerURL)
 	}
@@ -52,16 +52,16 @@ func NewSubscriber(
 
 	log.Infof("Creating MQTT client for broker: %s", brokerURL)
 	client := mqtt.NewClient(opts)
-	
+
 	// Connect with better error handling
 	log.Infof("Attempting to connect to MQTT broker at %s...", brokerURL)
 	token := client.Connect()
-	
+
 	// Wait for connection with 15 second timeout
 	if !token.WaitTimeout(15 * time.Second) {
 		return nil, fmt.Errorf("MQTT connection timeout: broker not responding within 15 seconds")
 	}
-	
+
 	if token.Error() != nil {
 		return nil, fmt.Errorf("MQTT connection error: %w", token.Error())
 	}
@@ -91,7 +91,7 @@ func (s *Subscriber) Subscribe() error {
 	for _, topic := range topics {
 		s.logger.Infof("Subscribing to topic: %s", topic)
 		token := s.client.Subscribe(topic, 1, s.messageHandler)
-		
+
 		if !token.WaitTimeout(5 * time.Second) {
 			return fmt.Errorf("subscription timeout for topic: %s", topic)
 		}
@@ -111,7 +111,7 @@ func (s *Subscriber) messageHandler(client mqtt.Client, msg mqtt.Message) {
 
 	topic := msg.Topic()
 	payload := msg.Payload()
-
+	//  CORRECT: Use fmt.Sprintf or string conversion
 	s.logger.Debugf("Received message on topic: %s (payload size: %d bytes)", topic, len(payload))
 
 	// Route message to appropriate handler

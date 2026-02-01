@@ -59,8 +59,6 @@ func main() {
 	log.Infof("Initializing repositories...")
 
 	// Hierarchy repositories
-	stateRepo := repositories.NewStateRepository(pool)
-	locationRepo := repositories.NewLocationRepository(pool)
 	gatewayRepo := repositories.NewGatewayRepository(pool)
 
 	// Device repositories
@@ -82,15 +80,15 @@ func main() {
 	log.Infof("Initializing MQTT handlers...")
 
 	meter1PhaseHandler := handlers.NewMeter1PhaseHandler(
-		telemetry1PhaseRepo, meterRepo, gatewayRepo, locationRepo, stateRepo, log,
+		telemetry1PhaseRepo, meterRepo, log,
 	)
 
 	meter3PhaseHandler := handlers.NewMeter3PhaseHandler(
-		telemetry3PhasePhaseRepo, telemetry3PhaseTotalRepo, meterRepo, gatewayRepo, locationRepo, stateRepo, log,
+		telemetry3PhasePhaseRepo, telemetry3PhaseTotalRepo, meterRepo, log,
 	)
 
 	gatewayHandler := handlers.NewGatewayHandler(
-		gatewayRepo, telemetryGatewayRepo, telemetryOptimizerRepo, optimizerRepo, locationRepo, stateRepo, log,
+		telemetryGatewayRepo, telemetryOptimizerRepo, optimizerRepo, gatewayRepo, log,
 	)
 
 	log.Infof("✓ Handlers initialized")
@@ -113,7 +111,7 @@ func main() {
 	// STEP 7: Create MQTT Subscriber
 	// ============================================
 	log.Infof("Connecting to MQTT broker at %s.. .", cfg.MQTT.BrokerURL)
-
+	
 	subscriber, err := mqtt.NewSubscriber(cfg.MQTT.BrokerURL, cfg.MQTT.ClientID, topicRouter, log)
 	if err != nil {
 		log.Fatalf("Failed to create MQTT subscriber: %v", err)
@@ -204,7 +202,7 @@ func displayBanner(cfg *config.Config) {
 	log.Infof("║    ✓ gt/sub/+/m3                                               ║")
 	log.Infof("║    ✓ gt/sub/+/gateway                                          ║")
 	log.Infof("║                                                                ║")
-	log.Infof("║  MQTT Broker: %-56s ║", cfg.MQTT.BrokerURL)                    
+	log.Infof("║  MQTT Broker: %-56s ║", cfg.MQTT.BrokerURL)
 	log.Infof("║  Database:     %-56s ║", cfg.Database.Host)
 	log.Infof("║  HTTP Port:   %-56d ║", cfg.Server.Port)
 	log.Infof("║                                                                ║")

@@ -15,38 +15,32 @@ import (
 
 // GatewayHandler processes gateway telemetry (which includes optimizer data)
 type GatewayHandler struct {
-	gatewayRepo      *repositories.GatewayRepository
 	telemetryGWRepo  *repositories.TelemetryGatewayRepository
 	telemetryOptRepo *repositories.TelemetryOptimizerRepository
 	optimizerRepo    *repositories.OptimizerRepository
-	locationRepo     *repositories.LocationRepository
-	stateRepo        *repositories.StateRepository
+	gatewayRepo      *repositories.GatewayRepository
 	logger           logger.Logger
 }
 
 // NewGatewayHandler creates a new gateway handler
 func NewGatewayHandler(
-	gatewayRepo *repositories.GatewayRepository,
 	telemetryGWRepo *repositories.TelemetryGatewayRepository,
 	telemetryOptRepo *repositories.TelemetryOptimizerRepository,
 	optimizerRepo *repositories.OptimizerRepository,
-	locationRepo *repositories.LocationRepository,
-	stateRepo *repositories.StateRepository,
+	gatewayRepo *repositories.GatewayRepository,
 	logger logger.Logger,
 ) *GatewayHandler {
 	return &GatewayHandler{
-		gatewayRepo:      gatewayRepo,
 		telemetryGWRepo:  telemetryGWRepo,
 		telemetryOptRepo: telemetryOptRepo,
 		optimizerRepo:    optimizerRepo,
-		locationRepo:     locationRepo,
-		stateRepo:        stateRepo,
+		gatewayRepo:      gatewayRepo,
 		logger:           logger,
 	}
 }
 
 // Handle processes gateway telemetry with multiple optimizer data
-func (h *GatewayHandler) Handle(ctx context.Context, gatewayID string, payload []byte) error {
+func (h *GatewayHandler) Handle(ctx context.Context, gatewayCode string, payload []byte) error {
 	var p payloads.GatewayPayload
 
 	if err := json.Unmarshal(payload, &p); err != nil {
@@ -55,40 +49,26 @@ func (h *GatewayHandler) Handle(ctx context.Context, gatewayID string, payload [
 	}
 
 	// Validate required fields
-	if p.GatewayID == "" {
-		h.logger.Warnf("Gateway telemetry missing GatewayID")
-		return fmt.Errorf("missing GatewayID")
+	if p.GatewayCode == "" {
+		h.logger.Warnf("Gateway telemetry missing GatewayCode")
+		return fmt.Errorf("missing GatewayCode")
 	}
 
-	h.logger.Debugf("Processing gateway telemetry: gateway_id=%s, optimizers=%d",
-		p.GatewayID, len(p.OptimizerDetails))
+	h.logger.Debugf("Processing gateway telemetry: gateway_code=%s, optimizers=%d",
+		p.GatewayCode, len(p.OptimizerDetails))
 
 	// ========================================
-	// Get hierarchy from database
+	// OPTIMIZED: Get gateway hierarchy in ONE query
 	// ========================================
-	gateway, err := h.gatewayRepo.GetByID(ctx, p.GatewayID)
+	hierarchy, err := h.gatewayRepo.GetHierarchyByGatewayCode(ctx, p.GatewayCode)
 	if err != nil {
-		h.logger.WithError(err).Errorf("Failed to fetch gateway %s", p.GatewayID)
+		h.logger.WithError(err).Errorf("Gateway hierarchy not found: %s", p.GatewayCode)
 		return err
 	}
 
-	locationID := gateway.LocationID
+	h.logger.Infof("Gateway hierarchy found: gateway_code=%s, location=%d, state=%d, org=%d",
+		p.GatewayCode, hierarchy.LocationID, hierarchy.StateID, hierarchy.OrganizationID)
 
-	location, err := h.locationRepo.GetByID(ctx, locationID)
-	if err != nil {
-		h.logger.WithError(err).Errorf("Failed to fetch location")
-		return err
-	}
-
-	stateID := location.StateID
-
-	state, err := h.stateRepo.GetByID(ctx, stateID)
-	if err != nil {
-		h.logger.WithError(err).Errorf("Failed to fetch state")
-		return err
-	}
-
-	organizationID := state.OrganizationID
 	ts := utils.UnixToTimestampTZ(p.TimeStamp)
 
 	// ========================================
@@ -96,10 +76,10 @@ func (h *GatewayHandler) Handle(ctx context.Context, gatewayID string, payload [
 	// ========================================
 	gatewayTelemetry := &stored.TelemetryGateway{
 		Time:             ts,
-		GatewayID:        p.GatewayID,
-		LocationID:       locationID,
-		StateID:          stateID,
-		OrganizationID:   organizationID,
+		GatewayID:        p.GatewayCode,
+		LocationID:       hierarchy.LocationID,
+		StateID:          hierarchy.StateID,
+		OrganizationID:   hierarchy.OrganizationID,
 		KVAH:             utils.ParseFloat(p.KVAH),
 		KWH:              utils.ParseFloat(p.KWH),
 		PowerFactor:      utils.ParseFloat(p.PF),
@@ -146,7 +126,7 @@ func (h *GatewayHandler) Handle(ctx context.Context, gatewayID string, payload [
 		// Upsert optimizer master record
 		optimizer := &devices.Optimizer{
 			OptimizerID:     od.OptimizerID,
-			GatewayID:       p.GatewayID,
+			GatewayID:       p.GatewayCode,
 			FirmwareVersion: od.FirmwareVersion,
 			Status:          "active",
 		}
@@ -160,10 +140,10 @@ func (h *GatewayHandler) Handle(ctx context.Context, gatewayID string, payload [
 		optimizerTelemetry := &stored.TelemetryOptimizer{
 			Time:            optimizerTS,
 			OptimizerID:     od.OptimizerID,
-			GatewayID:       p.GatewayID,
-			LocationID:      locationID,
-			StateID:         stateID,
-			OrganizationID:  organizationID,
+			GatewayID:       p.GatewayCode,
+			LocationID:      hierarchy.LocationID,
+			StateID:         hierarchy.StateID,
+			OrganizationID:  hierarchy.OrganizationID,
 			RoomTemperature: utils.ParseFloat(od.RoomTemperature),
 			RoomTempVoltage: utils.ParseFloat(od.RoomTempVoltage),
 			CoilTemperature: utils.ParseFloat(od.CoilTemperature),
@@ -179,11 +159,11 @@ func (h *GatewayHandler) Handle(ctx context.Context, gatewayID string, payload [
 			return err
 		}
 
-		h.logger.Debugf("✓ Inserted optimizer telemetry:  %s", od.OptimizerID)
+		h.logger.Debugf("✓ Inserted optimizer telemetry: %s", od.OptimizerID)
 	}
 
-	h.logger.Infof("✓ Processed gateway telemetry: gateway_id=%s, optimizers=%d",
-		p.GatewayID, len(p.OptimizerDetails))
+	h.logger.Infof(" Processed gateway telemetry: gateway_code=%s, optimizers=%d",
+		p.GatewayCode, len(p.OptimizerDetails))
 
 	return nil
 }

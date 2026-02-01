@@ -17,9 +17,6 @@ type Meter3PhaseHandler struct {
 	repo3PhasePhase *repositories.Telemetry3PhasePhaseRepository
 	repo3PhaseTotal *repositories.Telemetry3PhaseTotalRepository
 	meterRepo       *repositories.MeterRepository
-	gatewayRepo     *repositories.GatewayRepository
-	locationRepo    *repositories.LocationRepository
-	stateRepo       *repositories.StateRepository
 	logger          logger.Logger
 }
 
@@ -28,18 +25,12 @@ func NewMeter3PhaseHandler(
 	repo3PhasePhase *repositories.Telemetry3PhasePhaseRepository,
 	repo3PhaseTotal *repositories.Telemetry3PhaseTotalRepository,
 	meterRepo *repositories.MeterRepository,
-	gatewayRepo *repositories.GatewayRepository,
-	locationRepo *repositories.LocationRepository,
-	stateRepo *repositories.StateRepository,
 	logger logger.Logger,
 ) *Meter3PhaseHandler {
 	return &Meter3PhaseHandler{
 		repo3PhasePhase: repo3PhasePhase,
 		repo3PhaseTotal: repo3PhaseTotal,
 		meterRepo:       meterRepo,
-		gatewayRepo:     gatewayRepo,
-		locationRepo:    locationRepo,
-		stateRepo:       stateRepo,
 		logger:          logger,
 	}
 }
@@ -53,49 +44,33 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, gatewayID string, paylo
 		return fmt.Errorf("parse error: %w", err)
 	}
 
-	// Extract meter ID
-	meterID := utils.Int64FromInterface(p.MeterID)
-	if meterID == 0 {
-		h.logger.Warnf("Three-phase meter missing valid MeterID")
-		return fmt.Errorf("missing valid MeterID")
+	// Extract meter code
+	meterCode := p.MeterCode // "M-004" from JSON (string code)
+	if meterCode == "" {
+		h.logger.Warnf("Three-phase meter missing MeterCode")
+		return fmt.Errorf("missing MeterCode")
 	}
 
-	h.logger.Debugf("Processing three-phase meter: meter_id=%d", meterID)
+	h.logger.Debugf("Processing three-phase meter: code=%s", meterCode)
 
 	// ========================================
-	// Get hierarchy from database
+	//  OPTIMIZED: Get meter hierarchy in ONE query
 	// ========================================
-	// meter, err := h.meterRepo.GetByID(ctx, meterID)
-	// if err != nil {
-	// 	h.logger.WithError(err).Errorf("Failed to fetch meter %d", meterID)
-	// 	return err
-	// }
-
-	// gatewayID := meter.GatewayID
-
-	gateway, err := h.gatewayRepo.GetByID(ctx, gatewayID)
+	hierarchy, err := h.meterRepo.GetHierarchyByMeterCode(ctx, meterCode)
 	if err != nil {
-		h.logger.WithError(err).Errorf("Failed to fetch gateway %s", gatewayID)
+		h.logger.WithError(err).Errorf("Meter hierarchy not found: %s", meterCode)
 		return err
 	}
 
-	locationID := gateway.LocationID
-
-	location, err := h.locationRepo.GetByID(ctx, locationID)
-	if err != nil {
-		h.logger.WithError(err).Errorf("Failed to fetch location")
-		return err
+	if hierarchy.MeterType != 3 {
+		h.logger.Warnf("Meter %s is not three-phase (type=%d). Skipping. Use appropriate handler for type=%d",
+			meterCode, hierarchy.MeterType, hierarchy.MeterType)
+		return fmt.Errorf("meter type mismatch: expected 3-phase (3), got type %d", hierarchy.MeterType)
 	}
 
-	stateID := location.StateID
+	h.logger.Infof("Meter hierarchy found: meter_code=%s, meter_id=%d, gateway=%s, location=%d, state=%d, org=%d",
+		meterCode, hierarchy.MeterID, hierarchy.GatewayID, hierarchy.LocationID, hierarchy.StateID, hierarchy.OrganizationID)
 
-	state, err := h.stateRepo.GetByID(ctx, stateID)
-	if err != nil {
-		h.logger.WithError(err).Errorf("Failed to fetch state")
-		return err
-	}
-
-	organizationID := state.OrganizationID
 	ts := utils.UnixToTimestampTZ(p.Timestamp)
 
 	// ========================================
@@ -110,11 +85,11 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, gatewayID string, paylo
 	for phaseName, phaseData := range phases {
 		phaseTelemetry := &stored.Telemetry3PhasePhase{
 			Time:           ts,
-			MeterID:        meterID,
-			GatewayID:      gatewayID,
-			LocationID:     locationID,
-			StateID:        stateID,
-			OrganizationID: organizationID,
+			MeterID:        hierarchy.MeterID,
+			GatewayID:      hierarchy.GatewayID,
+			LocationID:     hierarchy.LocationID,
+			StateID:        hierarchy.StateID,
+			OrganizationID: hierarchy.OrganizationID,
 			Phase:          phaseName,
 			Voltage:        utils.ParseFloat(phaseData.Voltage),
 			Current:        utils.ParseFloat(phaseData.Current),
@@ -127,6 +102,8 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, gatewayID string, paylo
 			h.logger.WithError(err).Errorf("Failed to insert phase %s data", phaseName)
 			return err
 		}
+
+		h.logger.Debugf("✓ Inserted phase %s telemetry", phaseName)
 	}
 
 	// ========================================
@@ -134,11 +111,11 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, gatewayID string, paylo
 	// ========================================
 	totalTelemetry := &stored.Telemetry3PhaseTotal{
 		Time:           ts,
-		MeterID:        meterID,
-		GatewayID:      gatewayID,
-		LocationID:     locationID,
-		StateID:        stateID,
-		OrganizationID: organizationID,
+		MeterID:        hierarchy.MeterID,
+		GatewayID:      hierarchy.GatewayID,
+		LocationID:     hierarchy.LocationID,
+		StateID:        hierarchy.StateID,
+		OrganizationID: hierarchy.OrganizationID,
 		AvgVoltage:     utils.ParseFloat(p.MeterData.Total.AvgVoltage),
 		AvgCurrent:     utils.ParseFloat(p.MeterData.Total.AvgCurrent),
 		AvgPowerFactor: utils.ParseFloat(p.MeterData.Total.AvgPowerFactor),
@@ -155,8 +132,10 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, gatewayID string, paylo
 		return err
 	}
 
-	h.logger.Infof("✓ Processed three-phase meter: meter_id=%d, phases=3, org_id=%d",
-		meterID, organizationID)
+	h.logger.Debugf("✓ Inserted total telemetry")
+
+	h.logger.Infof(" Processed three-phase meter: code=%s, meter_id=%d, phases=3, location=%d, org=%d",
+		meterCode, hierarchy.MeterID, hierarchy.LocationID, hierarchy.OrganizationID)
 
 	return nil
 }

@@ -4,8 +4,8 @@ package payloads
 type MeterPayload3Phase struct {
 	Timestamp    interface{}          `json:"TimeStamp"`
 	SubstationID interface{}          `json:"s_id"`
-	MeterID      interface{}          `json:"m_id"`
-	MeterType    int                  `json:"m_t"` // Always = 3
+	MeterCode    string               `json:"m_id"`
+	MeterType    int                  `json:"m_t"` 
 	MeterData    MeterData3Phase      `json:"m_data"`
 }
 
