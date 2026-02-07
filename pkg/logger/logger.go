@@ -1,128 +1,92 @@
 package logger
 
 import (
-	"fmt"
-	"log"
 	"os"
-	"runtime"
-	"strings"
-	"time"
+
+	"github.com/sirupsen/logrus"
 )
 
-// Level represents the logging level
-type Level int
+// Logger is an interface for logging (abstraction layer)
+type Logger interface {
+	Debugf(format string, args ...interface{})
+	Infof(format string, args ...interface{})
+	Warnf(format string, args ...interface{})
+	Errorf(format string, args ...interface{})
+	Fatalf(format string, args ...interface{})
+	WithError(err error) Logger
+}
 
-const (
-	DEBUG Level = iota
-	INFO
-	WARN
-	ERROR
-	FATAL
-)
+// logrusAdapter wraps logrus.Logger to implement Logger interface
+type logrusAdapter struct {
+	*logrus.Entry
+}
 
-var (
-	currentLevel = INFO
-	logger       *log.Logger
-)
+// Debugf logs a debug message
+func (l *logrusAdapter) Debugf(format string, args ...interface{}) {
+	l.Entry.Debugf(format, args...)
+}
 
-func init() {
-	logger = log.New(os. Stdout, "", 0)
+// Infof logs an info message
+func (l *logrusAdapter) Infof(format string, args ...interface{}) {
+	l.Entry.Infof(format, args...)
+}
 
-	// Set level from environment
-	if level := os.Getenv("LOG_LEVEL"); level != "" {
-		SetLevel(level)
+// Warnf logs a warning message
+func (l *logrusAdapter) Warnf(format string, args ...interface{}) {
+	l.Entry.Warnf(format, args...)
+}
+
+// Errorf logs an error message
+func (l *logrusAdapter) Errorf(format string, args ...interface{}) {
+	l.Entry.Errorf(format, args...)
+}
+
+// Fatalf logs a fatal message and exits
+func (l *logrusAdapter) Fatalf(format string, args ...interface{}) {
+	l.Entry.Fatalf(format, args...)
+}
+
+// WithError returns a new logger with error context
+func (l *logrusAdapter) WithError(err error) Logger {
+	return &logrusAdapter{
+		Entry: l.Entry.WithError(err),
 	}
 }
 
-// SetLevel sets the logging level
-func SetLevel(level string) {
-	switch strings.ToUpper(level) {
-	case "DEBUG":
-		currentLevel = DEBUG
-	case "INFO": 
-		currentLevel = INFO
-	case "WARN", "WARNING":
-		currentLevel = WARN
-	case "ERROR": 
-		currentLevel = ERROR
-	case "FATAL": 
-		currentLevel = FATAL
+// NewLogger creates a new structured logger with JSON format
+func NewLogger(level string) Logger {
+	logrusLogger := logrus.New()
+
+	// JSON formatter
+	logrusLogger.SetFormatter(&logrus.JSONFormatter{
+		TimestampFormat: "2006-01-02 15:04:05",
+		PrettyPrint:     false,
+	})
+
+	logrusLogger.SetOutput(os.Stdout)
+
+	// Set log level
+	switch level {
+	case "debug":
+		logrusLogger.SetLevel(logrus.DebugLevel)
+	case "info":
+		logrusLogger.SetLevel(logrus.InfoLevel)
+	case "warn":
+		logrusLogger.SetLevel(logrus.WarnLevel)
+	case "error":
+		logrusLogger.SetLevel(logrus.ErrorLevel)
+	default:
+		logrusLogger.SetLevel(logrus.InfoLevel)
+	}
+
+	return &logrusAdapter{
+		Entry: logrus.NewEntry(logrusLogger),
 	}
 }
 
-// formatMessage formats a log message with metadata
-func formatMessage(level, message string, args ... interface{}) string {
-	timestamp := time.Now().Format("2006-01-02 15:04:05.000")
-
-	// Get caller info
-	_, file, line, ok := runtime. Caller(2)
-	caller := "unknown"
-	if ok {
-		parts := strings.Split(file, "/")
-		if len(parts) > 0 {
-			caller = fmt.Sprintf("%s:%d", parts[len(parts)-1], line)
-		}
+// NewLoggerWithEntry creates logger from existing logrus entry (useful for testing)
+func NewLoggerWithEntry(entry *logrus.Entry) Logger {
+	return &logrusAdapter{
+		Entry: entry,
 	}
-
-	msg := fmt.Sprintf(message, args...)
-	return fmt.Sprintf("%s [%s] [%s] %s", timestamp, level, caller, msg)
-}
-
-// Debug logs a debug message
-func Debug(message string, args ...interface{}) {
-	if currentLevel <= DEBUG {
-		logger. Println(formatMessage("DEBUG", message, args...))
-	}
-}
-
-// Debugf logs a debug message with formatting
-func Debugf(format string, args ...interface{}) {
-	Debug(format, args...)
-}
-
-// Info logs an info message
-func Info(message string, args ...interface{}) {
-	if currentLevel <= INFO {
-		logger.Println(formatMessage("INFO ", message, args...))
-	}
-}
-
-// Infof logs an info message with formatting
-func Infof(format string, args ... interface{}) {
-	Info(format, args...)
-}
-
-// Warn logs a warning message
-func Warn(message string, args ... interface{}) {
-	if currentLevel <= WARN {
-		logger.Println(formatMessage("WARN ", message, args...))
-	}
-}
-
-// Warnf logs a warning message with formatting
-func Warnf(format string, args ...interface{}) {
-	Warn(format, args...)
-}
-
-// Error logs an error message
-func Error(message string, args ...interface{}) {
-	if currentLevel <= ERROR {
-		logger.Println(formatMessage("ERROR", message, args...))
-	}
-}
-
-// Errorf logs an error message with formatting
-func Errorf(format string, args ... interface{}) {
-	Error(format, args...)
-}
-
-// Fatal logs a fatal message and exits
-func Fatal(message string, args ...interface{}) {
-	logger.Println(formatMessage("FATAL", message, args...))
-	os.Exit(1)
-}
-
-// Fatalf logs a fatal message with formatting and exits
-func Fatalf(format string, args ...interface{}) {
-	Fatal(format, args...)
 }

@@ -1,5 +1,5 @@
 # Multi-stage build for Go application
-FROM golang:1.21-alpine AS builder
+FROM golang:1.24-alpine AS builder
 
 WORKDIR /app
 
@@ -36,9 +36,10 @@ ENV LOG_LEVEL=info \
     DB_USER=iot_user \
     DB_PASSWORD=iot_password \
     DB_NAME=iot_platform \
-    MQTT_BROKER=tcp://mosquitto:1883 \
+    DB_SSLMODE=disable \
+    MQTT_BROKER_URL=tcp://localhost:1883 \
     MQTT_CLIENT_ID=nextgen-ingestion \
-    MQTT_TOPIC=devices/+/telemetry
+    SERVER_PORT=8080
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
