@@ -26,7 +26,7 @@ export DB_PORT=5432
 export DB_NAME=iot_platform
 
 # MQTT
-export MQTT_BROKER=tcp://localhost:1883
+export MQTT_BROKER_URL=tcp://localhost:1883
 export MQTT_CLIENT_ID=nextgen-ingestion
 export MQTT_TOPIC=devices/+/telemetry
 
@@ -74,12 +74,12 @@ docker-compose up -d
 
 ## Features
 
-- ✅ MQTT message ingestion
-- ✅ PostgreSQL time-series storage
-- ✅ Health checks & metrics
-- ✅ Structured logging
-- ✅ Graceful shutdown
-- ✅ Kubernetes-ready
+-  MQTT message ingestion
+-  PostgreSQL time-series storage
+-  Health checks & metrics
+-  Structured logging
+-  Graceful shutdown
+-  Kubernetes-ready
 
 ## Configuration
 
