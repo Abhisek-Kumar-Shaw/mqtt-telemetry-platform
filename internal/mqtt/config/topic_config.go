@@ -1,17 +1,54 @@
 package config
 
-// TopicConfig holds all MQTT topic patterns
+// TopicConfig holds all MQTT topic patterns used in the project
 type TopicConfig struct {
+	// Telemetry Subscription Topics (incoming data)
 	Meter1Phase      string
 	Meter3Phase      string
 	GatewayTelemetry string
+
+	// Gateway Boot Flow Subscription Topics (incoming control messages)
+	GatewayBoot    string
+	GatewayConfAck string
+
+	// Gateway Boot Flow Publishing Topics 
+	GatewayConf string
+	GatewayTime string
 }
 
-// GetTopicConfig returns subscriber patterns
+// GetTopicConfig returns all MQTT topic patterns
 func GetTopicConfig() TopicConfig {
 	return TopicConfig{
-		Meter1Phase:       "gt/sub/+/m1",
+		// Telemetry Subscription Topics
+		Meter1Phase:      "gt/sub/+/m1",
 		Meter3Phase:      "gt/sub/+/m3",
 		GatewayTelemetry: "gt/sub/+/gateway",
+
+		// Gateway Boot Flow Subscription Topics
+		GatewayBoot:    "gt/sub/+/boot",
+		GatewayConfAck: "gt/sub/+/conf_ack",
+
+		// Gateway Boot Flow Publishing Topics
+		GatewayConf: "gt/sub/%s/conf",
+		GatewayTime: "gt/sub/%s/time",
+	}
+}
+
+// GetBootFlowSubscriptionTopics returns only boot flow subscription topics
+func GetBootFlowSubscriptionTopics() []string {
+	cfg := GetTopicConfig()
+	return []string{
+		cfg.GatewayBoot,
+		cfg.GatewayConfAck,
+	}
+}
+
+// GetTelemetrySubscriptionTopics returns only telemetry subscription topics
+func GetTelemetrySubscriptionTopics() []string {
+	cfg := GetTopicConfig()
+	return []string{
+		cfg.Meter1Phase,
+		cfg.Meter3Phase,
+		cfg.GatewayTelemetry,
 	}
 }

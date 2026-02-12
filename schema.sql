@@ -348,6 +348,28 @@ CREATE INDEX idx_ot_location_time ON optimizer_telemetry(location_id, time DESC)
 CREATE INDEX idx_ot_org_time ON optimizer_telemetry(organization_id, time DESC);
 
 -- ============================================
+-- GATEWAY BOOT STATUS (Gateway Lifecycle Management)
+-- ============================================
+CREATE TABLE gateway_boot_status (
+    gateway_id VARCHAR(50) PRIMARY KEY,
+    boot_count INT DEFAULT 1,
+    last_boot_timestamp TIMESTAMPTZ DEFAULT NOW(),
+    conf_sent_at TIMESTAMPTZ,
+    conf_ack_received_at TIMESTAMPTZ,
+    last_time_sync BIGINT,
+    boot_status VARCHAR(20) DEFAULT 'BOOTED' 
+        CHECK (boot_status IN ('BOOTED', 'CONF_SENT', 'CONF_ACKNOWLEDGED', 'SYNCED')),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    
+    CONSTRAINT fk_gateway_boot_status FOREIGN KEY (gateway_id) 
+        REFERENCES gateways(gateway_id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_gateway_boot_status_status ON gateway_boot_status(boot_status);
+CREATE INDEX idx_gateway_boot_status_last_boot ON gateway_boot_status(last_boot_timestamp DESC);
+
+-- ============================================
 -- TRIGGERS:  Auto-update last_seen
 -- ============================================
 CREATE OR REPLACE FUNCTION update_gateway_last_seen()

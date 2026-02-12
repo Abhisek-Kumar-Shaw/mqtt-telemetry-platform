@@ -105,3 +105,36 @@ func (r *MeterRepository) GetHierarchyByMeterCode(ctx context.Context, meterCode
 
 	return hierarchy, nil
 }
+
+// GetByGatewayID fetches all active meters for a gateway
+func (r *MeterRepository) GetByGatewayID(ctx context.Context, gatewayID string) ([]*devices.Meter, error) {
+	sql := `
+		SELECT meter_id, gateway_id, meter_type, meter_code, meter_name, meter_model,
+			substation_id, status, last_seen, created_at, updated_at, optimizer_id
+		FROM meters 
+		WHERE gateway_id = $1 AND status = 'active'
+		ORDER BY meter_id
+	`
+
+	rows, err := r.pool.Query(ctx, sql, gatewayID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var meters []*devices.Meter
+	for rows.Next() {
+		meter := &devices.Meter{}
+		err := rows.Scan(
+			&meter.MeterID, &meter.GatewayID, &meter.MeterType, &meter.MeterCode,
+			&meter.MeterName, &meter.MeterModel, &meter.SubstationID, &meter.Status,
+			&meter.LastSeen, &meter.CreatedAt, &meter.UpdatedAt, &meter.OptimizerID,
+		)
+		if err != nil {
+			return nil, err
+		}
+		meters = append(meters, meter)
+	}
+
+	return meters, nil
+}

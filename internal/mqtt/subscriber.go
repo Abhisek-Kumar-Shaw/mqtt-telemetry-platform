@@ -133,3 +133,8 @@ func (s *Subscriber) Close() {
 func (s *Subscriber) IsConnected() bool {
 	return s.client != nil && s.client.IsConnected()
 }
+
+// GetMQTTClient returns the MQTT client
+func (s *Subscriber) GetMQTTClient() mqtt.Client {
+	return s.client
+}

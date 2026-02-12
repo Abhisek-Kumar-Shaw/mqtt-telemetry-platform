@@ -72,6 +72,9 @@ func main() {
 	telemetryGatewayRepo := repositories.NewTelemetryGatewayRepository(pool, log)
 	telemetryOptimizerRepo := repositories.NewTelemetryOptimizerRepository(pool, log)
 
+	// Boot repository
+	bootRepo := repositories.NewGatewayBootRepository(pool, log)
+
 	log.Infof("✓ Repositories initialized")
 
 	// ============================================
@@ -91,6 +94,9 @@ func main() {
 		telemetryGatewayRepo, telemetryOptimizerRepo, optimizerRepo, gatewayRepo, log,
 	)
 
+	// Boot handler will be initialized after subscriber is created
+	var bootHandler *handlers.BootHandler
+
 	log.Infof("✓ Handlers initialized")
 
 	// ============================================
@@ -102,6 +108,7 @@ func main() {
 		meter1PhaseHandler,
 		meter3PhaseHandler,
 		gatewayHandler,
+		bootHandler,
 		log,
 	)
 
@@ -110,8 +117,8 @@ func main() {
 	// ============================================
 	// STEP 7: Create MQTT Subscriber
 	// ============================================
-	log.Infof("Connecting to MQTT broker at %s.. .", cfg.MQTT.BrokerURL)
-	
+	log.Infof("Connecting to MQTT broker at %s...", cfg.MQTT.BrokerURL)
+
 	subscriber, err := mqtt.NewSubscriber(cfg.MQTT.BrokerURL, cfg.MQTT.ClientID, topicRouter, log)
 	if err != nil {
 		log.Fatalf("Failed to create MQTT subscriber: %v", err)
@@ -124,6 +131,14 @@ func main() {
 	}
 
 	log.Infof("✓ Connected to MQTT broker and subscribed to topics")
+
+	// Initialize Boot Handler (now that subscriber exists)
+	bootHandler = handlers.NewBootHandler(
+		pool, bootRepo, gatewayRepo, meterRepo, subscriber.GetMQTTClient(), log,
+	)
+	topicRouter.SetBootHandler(bootHandler)
+
+	log.Infof("✓ Boot handler initialized")
 
 	// ============================================
 	// STEP 8: Setup Health Check Handler
@@ -191,7 +206,7 @@ func displayBanner(cfg *config.Config) {
 	log := logger.NewLogger(cfg.Log.Level)
 
 	log.Infof("")
-	log.Infof("╔════════════════════════════════════════════════════════════════╗")
+	log.Infof("╔════════════════════════════════��═══════════════════════════════╗")
 	log.Infof("║                                                                ║")
 	log.Infof("║     NEXT GEN INGESTION SERVICE RUNNING (v2.0.0)                ║")
 	log.Infof("║                                                                ║")
@@ -201,6 +216,8 @@ func displayBanner(cfg *config.Config) {
 	log.Infof("║    ✓ gt/sub/+/m1                                               ║")
 	log.Infof("║    ✓ gt/sub/+/m3                                               ║")
 	log.Infof("║    ✓ gt/sub/+/gateway                                          ║")
+	log.Infof("║    ✓ gt/sub/+/boot                                             ║")
+	log.Infof("║    ✓ gt/sub/+/conf_ack                                         ║")
 	log.Infof("║                                                                ║")
 	log.Infof("║  MQTT Broker: %-56s ║", cfg.MQTT.BrokerURL)
 	log.Infof("║  Database:     %-56s ║", cfg.Database.Host)
