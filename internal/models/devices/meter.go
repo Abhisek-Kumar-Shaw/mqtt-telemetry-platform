@@ -12,6 +12,7 @@ type Meter struct {
 	MeterID          int64      `db:"meter_id"`
 	GatewayID        string     `db:"gateway_id"`
 	OptimizerID      *string    `db:"optimizer_id"`
+	OptimizerCode    string     `json:"optimizer_code"`
 	MeterType        int        `db:"meter_type"`
 	MeterCode        string     `db:"meter_code"`
 	MeterName        string     `db:"meter_name"`

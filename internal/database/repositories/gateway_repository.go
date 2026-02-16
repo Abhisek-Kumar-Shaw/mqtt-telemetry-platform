@@ -23,15 +23,47 @@ func (r *GatewayRepository) GetByID(ctx context.Context, gatewayID string) (*hie
 	gateway := &hierarchy.Gateway{}
 
 	sql := `
-SELECT gateway_id, location_id, gateway_code, gateway_name, firmware_version,
-       hardware_model, installation_date, status, last_seen, created_at, updated_at
-FROM gateways WHERE gateway_id = $1
-`
+		SELECT gateway_id, location_id, gateway_code, gateway_name, firmware_version,
+			hardware_model, installation_date, status, last_seen, created_at, updated_at
+		FROM gateways WHERE gateway_id = $1
+		`
 
 	err := r.pool.QueryRow(ctx, sql, gatewayID).Scan(
 		&gateway.GatewayID, &gateway.LocationID, &gateway.GatewayCode, &gateway.GatewayName,
 		&gateway.FirmwareVersion, &gateway.HardwareModel, &gateway.InstallationDate,
 		&gateway.Status, &gateway.LastSeen, &gateway.CreatedAt, &gateway.UpdatedAt,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return gateway, nil
+}
+
+// GetByCode retrieves a gateway by gateway_code
+func (r *GatewayRepository) GetByCode(ctx context.Context, gatewayCode string) (*hierarchy.Gateway, error) {
+	gateway := &hierarchy.Gateway{}
+
+	sql := `
+		SELECT gateway_id, location_id, gateway_code, gateway_name, firmware_version,
+		       hardware_model, installation_date, status, last_seen, created_at, updated_at
+		FROM gateways 
+		WHERE gateway_code = $1
+	`
+
+	err := r.pool.QueryRow(ctx, sql, gatewayCode).Scan(
+		&gateway.GatewayID, 
+		&gateway.LocationID, 
+		&gateway.GatewayCode, 
+		&gateway.GatewayName,
+		&gateway.FirmwareVersion, 
+		&gateway.HardwareModel, 
+		&gateway.InstallationDate,
+		&gateway.Status, 
+		&gateway.LastSeen, 
+		&gateway.CreatedAt, 
+		&gateway.UpdatedAt,
 	)
 
 	if err != nil {

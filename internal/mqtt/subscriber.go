@@ -86,6 +86,8 @@ func (s *Subscriber) Subscribe() error {
 		topicConfig.Meter1Phase,
 		topicConfig.Meter3Phase,
 		topicConfig.GatewayTelemetry,
+		topicConfig.GatewayBoot, 
+		topicConfig.GatewayConfAck,
 	}
 
 	for _, topic := range topics {
@@ -132,4 +134,9 @@ func (s *Subscriber) Close() {
 // IsConnected checks if subscriber is connected to MQTT broker
 func (s *Subscriber) IsConnected() bool {
 	return s.client != nil && s.client.IsConnected()
+}
+
+// GetMQTTClient returns the MQTT client
+func (s *Subscriber) GetMQTTClient() mqtt.Client {
+	return s.client
 }
