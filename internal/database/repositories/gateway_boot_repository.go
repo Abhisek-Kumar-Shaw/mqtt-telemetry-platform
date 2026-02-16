@@ -31,7 +31,7 @@ func (r *GatewayBootRepository) RecordBoot(ctx context.Context, gatewayID string
 		VALUES 
 			($1, 1, $2, 'BOOTED', $2)
 		ON CONFLICT (gateway_id) DO UPDATE SET
-			boot_count = boot_count + 1,
+			boot_count = gateway_boot_status.boot_count + 1,
 			last_boot_timestamp = $2,
 			boot_status = 'BOOTED',
 			updated_at = $2

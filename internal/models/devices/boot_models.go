@@ -7,9 +7,11 @@ type BootMessage struct {
 
 // ConfigMeter represents a meter in configuration
 type ConfigMeter struct {
-	SID         int    `json:"s_id"`
-	MeterType   int    `json:"m_t"`
-	MeterID     int64  `json:"meter_id"`
+	SID             int    `json:"s_id"`
+	MeterType       int    `json:"m_t"`
+	MeterCode       string   `json:"m_id"`
+	OptimizerCode   string   `json:"OptimizerID"`
+
 }
 
 // ConfMessage represents configuration sent to gateway
@@ -21,7 +23,7 @@ type ConfMessage struct {
 
 // ConfAckMessage represents configuration acknowledgment
 type ConfAckMessage struct {
-	Status bool `json:"status"`
+	Status string `json:"status"`
 }
 
 // TimeMessage represents time synchronization message

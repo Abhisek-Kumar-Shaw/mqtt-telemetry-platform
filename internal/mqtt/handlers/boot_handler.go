@@ -65,7 +65,7 @@ func (h *BootHandler) HandleBoot(topic string, payload []byte) {
 	defer cancel()
 
 	// Get gateway details from gateway_code using repository
-	gateway, err := h.gatewayRepo.GetByID(ctx, gatewayCode)
+	gateway, err := h.gatewayRepo.GetByCode(ctx, gatewayCode)
 	if err != nil {
 		h.logger.Errorf("Failed to get gateway for code %s: %v", gatewayCode, err)
 		return
@@ -97,8 +97,9 @@ func (h *BootHandler) HandleConfAck(topic string, payload []byte) {
 		h.logger.Errorf("Failed to parse conf_ack message: %v", err)
 		return
 	}
-
-	if !confAck.Status {
+	status := confAck.Status == "true" || confAck.Status == "1"
+	
+	if !status {
 		h.logger.Warnf("Configuration failed for gateway code: %s", gatewayCode)
 		return
 	}
@@ -109,7 +110,7 @@ func (h *BootHandler) HandleConfAck(topic string, payload []byte) {
 	defer cancel()
 
 	// Get gateway details from gateway_code using repository
-	gateway, err := h.gatewayRepo.GetByID(ctx, gatewayCode)
+	gateway, err := h.gatewayRepo.GetByCode(ctx, gatewayCode)
 	if err != nil {
 		h.logger.Errorf("Failed to get gateway for code %s: %v", gatewayCode, err)
 		return
@@ -138,17 +139,19 @@ func (h *BootHandler) publishConfiguration(ctx context.Context, gatewayID string
 
 	// Convert devices.Meter to devices.ConfigMeter
 	var configMeters []devices.ConfigMeter
-	for idx, meter := range meters {
+	for _, meter := range meters {
+
 		configMeters = append(configMeters, devices.ConfigMeter{
-			SID:       idx + 1,
+			SID:       meter.SubstationID,
 			MeterType: meter.MeterType,
-			MeterID:   meter.MeterID,
+			MeterCode: meter.MeterCode,
+			OptimizerCode: meter.OptimizerCode,
 		})
 	}
 
 	// Build configuration message
 	confMsg := devices.ConfMessage{
-		GatewayID: gatewayID,
+		GatewayID: gatewayCode,
 		MeterCnt:  len(configMeters),
 		Meters:    configMeters,
 	}

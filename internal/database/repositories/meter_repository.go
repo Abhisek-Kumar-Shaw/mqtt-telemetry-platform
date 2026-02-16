@@ -107,13 +107,27 @@ func (r *MeterRepository) GetHierarchyByMeterCode(ctx context.Context, meterCode
 }
 
 // GetByGatewayID fetches all active meters for a gateway
+// GetByGatewayID fetches all active meters for a gateway with optimizer details
 func (r *MeterRepository) GetByGatewayID(ctx context.Context, gatewayID string) ([]*devices.Meter, error) {
 	sql := `
-		SELECT meter_id, gateway_id, meter_type, meter_code, meter_name, meter_model,
-			substation_id, status, last_seen, created_at, updated_at, optimizer_id
-		FROM meters 
-		WHERE gateway_id = $1 AND status = 'active'
-		ORDER BY meter_id
+		SELECT 
+			m.meter_id, 
+			m.gateway_id, 
+			m.meter_type, 
+			m.meter_code, 
+			COALESCE(m.meter_name, '') AS meter_name,
+			COALESCE(m.meter_model, '') AS meter_model,
+			COALESCE(m.substation_id, 0) AS substation_id,
+			COALESCE(m.status, 'active') AS status,
+			m.last_seen, 
+			m.created_at, 
+			m.updated_at, 
+			COALESCE(m.optimizer_id, '') AS optimizer_id,
+			COALESCE(o.optimizer_code, '') AS optimizer_code
+		FROM meters m
+		LEFT JOIN optimizers o ON m.optimizer_id = o.optimizer_id
+		WHERE m.gateway_id = $1 AND m.status = 'active'
+		ORDER BY m.meter_id
 	`
 
 	rows, err := r.pool.Query(ctx, sql, gatewayID)
@@ -126,9 +140,19 @@ func (r *MeterRepository) GetByGatewayID(ctx context.Context, gatewayID string) 
 	for rows.Next() {
 		meter := &devices.Meter{}
 		err := rows.Scan(
-			&meter.MeterID, &meter.GatewayID, &meter.MeterType, &meter.MeterCode,
-			&meter.MeterName, &meter.MeterModel, &meter.SubstationID, &meter.Status,
-			&meter.LastSeen, &meter.CreatedAt, &meter.UpdatedAt, &meter.OptimizerID,
+			&meter.MeterID, 
+			&meter.GatewayID, 
+			&meter.MeterType, 
+			&meter.MeterCode,
+			&meter.MeterName,
+			&meter.MeterModel,
+			&meter.SubstationID,
+			&meter.Status,
+			&meter.LastSeen, 
+			&meter.CreatedAt, 
+			&meter.UpdatedAt, 
+			&meter.OptimizerID,
+			&meter.OptimizerCode,  // New field
 		)
 		if err != nil {
 			return nil, err

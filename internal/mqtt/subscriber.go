@@ -86,6 +86,8 @@ func (s *Subscriber) Subscribe() error {
 		topicConfig.Meter1Phase,
 		topicConfig.Meter3Phase,
 		topicConfig.GatewayTelemetry,
+		topicConfig.GatewayBoot, 
+		topicConfig.GatewayConfAck,
 	}
 
 	for _, topic := range topics {
