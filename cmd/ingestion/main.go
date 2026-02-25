@@ -66,9 +66,13 @@ func main() {
 	optimizerRepo := repositories.NewOptimizerRepository(pool)
 
 	// Telemetry repositories
+	telemetryMainPhaseRepo := repositories.NewTelemetryMainPhaseRepository(pool, log)
+	telemetryMainTotalRepo := repositories.NewTelemetryMainTotalRepository(pool, log)
 	telemetry1PhaseRepo := repositories.NewTelemetry1PhaseRepository(pool, log)
 	telemetry3PhasePhaseRepo := repositories.NewTelemetry3PhasePhaseRepository(pool, log)
 	telemetry3PhaseTotalRepo := repositories.NewTelemetry3PhaseTotalRepository(pool, log)
+	telemetrySchneiderPhaseRepo := repositories.NewTelemetrySchneiderPhaseRepository(pool, log)
+	telemetrySchneiderTotalRepo := repositories.NewTelemetrySchneiderTotalRepository(pool, log)
 	telemetryGatewayRepo := repositories.NewTelemetryGatewayRepository(pool, log)
 	telemetryOptimizerRepo := repositories.NewTelemetryOptimizerRepository(pool, log)
 
@@ -82,12 +86,20 @@ func main() {
 	// ============================================
 	log.Infof("Initializing MQTT handlers...")
 
+	meterMainHandler := handlers.NewMeterMainHandler(
+		telemetryMainPhaseRepo, telemetryMainTotalRepo, meterRepo, log,
+	)
+
 	meter1PhaseHandler := handlers.NewMeter1PhaseHandler(
 		telemetry1PhaseRepo, meterRepo, log,
 	)
 
 	meter3PhaseHandler := handlers.NewMeter3PhaseHandler(
 		telemetry3PhasePhaseRepo, telemetry3PhaseTotalRepo, meterRepo, log,
+	)
+
+	meterSchneiderHandler := handlers.NewMeterSchneiderHandler(
+		telemetrySchneiderPhaseRepo, telemetrySchneiderTotalRepo, meterRepo, log,
 	)
 
 	gatewayHandler := handlers.NewGatewayHandler(
@@ -105,8 +117,10 @@ func main() {
 	log.Infof("Initializing topic router...")
 
 	topicRouter := router.NewTopicRouter(
+		meterMainHandler,
 		meter1PhaseHandler,
 		meter3PhaseHandler,
+		meterSchneiderHandler,
 		gatewayHandler,
 		bootHandler,
 		log,
@@ -213,8 +227,10 @@ func displayBanner(cfg *config.Config) {
 	log.Infof("╠════════════════════════════════════════════════════════════════╣")
 	log.Infof("║                                                                ║")
 	log.Infof("║  MQTT Topics Subscribed:                                       ║")
-	log.Infof("║    ✓ gt/sub/+/m1                                               ║")
-	log.Infof("║    ✓ gt/sub/+/m3                                               ║")
+	log.Infof("║    ✓ gt/sub/+/m0  (Main Meter)                                 ║")
+	log.Infof("║    ✓ gt/sub/+/m1  (Single-Phase Meter)                         ║")
+	log.Infof("║    ✓ gt/sub/+/m2  (Schneider Meter)                            ║")
+	log.Infof("║    ✓ gt/sub/+/m3  (Three-Phase Meter)                          ║")
 	log.Infof("║    ✓ gt/sub/+/gateway                                          ║")
 	log.Infof("║    ✓ gt/sub/+/boot                                             ║")
 	log.Infof("║    ✓ gt/sub/+/conf_ack                                         ║")

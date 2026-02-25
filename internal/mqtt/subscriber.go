@@ -83,10 +83,12 @@ func (s *Subscriber) Subscribe() error {
 	topicConfig := config.GetTopicConfig()
 
 	topics := []string{
+		topicConfig.MeterMain,
 		topicConfig.Meter1Phase,
 		topicConfig.Meter3Phase,
+		topicConfig.MeterSchneider,
 		topicConfig.GatewayTelemetry,
-		topicConfig.GatewayBoot, 
+		topicConfig.GatewayBoot,
 		topicConfig.GatewayConfAck,
 	}
 

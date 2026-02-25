@@ -3,7 +3,9 @@ package devices
 import "time"
 
 const (
+	MeterTypeMainMeter   = 0
 	MeterTypeSinglePhase = 1
+	MeterTypeSchneider   = 2
 	MeterTypeThreePhase  = 3
 )
 
@@ -25,12 +27,18 @@ type Meter struct {
 	UpdatedAt        time.Time  `db:"updated_at"`
 }
 
-// IsSinglePhase checks if meter is single-phase
+func (m *Meter) IsMainMeter() bool {
+	return m.MeterType == MeterTypeMainMeter
+}
+
 func (m *Meter) IsSinglePhase() bool {
 	return m.MeterType == MeterTypeSinglePhase
 }
 
-// IsThreePhase checks if meter is three-phase
+func (m *Meter) IsSchneider() bool {
+	return m.MeterType == MeterTypeSchneider
+}
+
 func (m *Meter) IsThreePhase() bool {
 	return m.MeterType == MeterTypeThreePhase
 }

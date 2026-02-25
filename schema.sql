@@ -13,6 +13,10 @@ CREATE EXTENSION IF NOT EXISTS timescaledb CASCADE;
 -- ============================================
 DROP TABLE IF EXISTS optimizer_telemetry CASCADE;
 DROP TABLE IF EXISTS gateway_telemetry CASCADE;
+DROP TABLE IF EXISTS meter_telemetry_schneider_total CASCADE;
+DROP TABLE IF EXISTS meter_telemetry_schneider_phase CASCADE;
+DROP TABLE IF EXISTS meter_telemetry_main_total CASCADE;
+DROP TABLE IF EXISTS meter_telemetry_main_phase CASCADE;
 DROP TABLE IF EXISTS meter_telemetry_3phase_total CASCADE;
 DROP TABLE IF EXISTS meter_telemetry_3phase_phase CASCADE;
 DROP TABLE IF EXISTS meter_telemetry_1phase CASCADE;
@@ -127,7 +131,7 @@ CREATE TABLE meters (
     meter_id BIGINT PRIMARY KEY,
     gateway_id VARCHAR(50) NOT NULL,
     optimizer_id VARCHAR(50),
-    meter_type INTEGER NOT NULL CHECK (meter_type IN (1, 3)),
+    meter_type INTEGER NOT NULL CHECK (meter_type IN (0, 1, 2, 3)),
     meter_code VARCHAR(50),
     meter_name VARCHAR(255),
     meter_model VARCHAR(100),
@@ -315,6 +319,122 @@ CREATE INDEX idx_m3t_location_time ON meter_telemetry_3phase_total(location_id, 
 CREATE INDEX idx_m3t_org_time ON meter_telemetry_3phase_total(organization_id, time DESC);
 
 -- ============================================
+-- STEP 10a: METER_TELEMETRY_MAIN_PHASE (Time-series)
+-- ============================================
+CREATE TABLE meter_telemetry_main_phase (
+    time TIMESTAMPTZ NOT NULL,
+    meter_id BIGINT NOT NULL,
+    gateway_id VARCHAR(50),
+    location_id INTEGER,
+    state_id INTEGER,
+    organization_id INTEGER,
+    phase VARCHAR(2) NOT NULL CHECK (phase IN ('L1', 'L2', 'L3')),
+    
+    voltage NUMERIC(10,3),
+    current NUMERIC(10,3),
+    power_factor NUMERIC(5,3),
+    active_power NUMERIC(15,3),
+    apparent_power NUMERIC(15,3),
+    
+    CONSTRAINT fk_meter_main_phase_meter FOREIGN KEY (meter_id) 
+        REFERENCES meters(meter_id) ON DELETE CASCADE
+);
+
+SELECT create_hypertable('meter_telemetry_main_phase', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+
+CREATE INDEX idx_mm_meter_phase_time ON meter_telemetry_main_phase(meter_id, phase, time DESC);
+CREATE INDEX idx_mm_location_time ON meter_telemetry_main_phase(location_id, time DESC);
+CREATE INDEX idx_mm_org_time ON meter_telemetry_main_phase(organization_id, time DESC);
+
+-- ============================================
+-- STEP 10b: METER_TELEMETRY_MAIN_TOTAL (Time-series)
+-- ============================================
+CREATE TABLE meter_telemetry_main_total (
+    time TIMESTAMPTZ NOT NULL,
+    meter_id BIGINT NOT NULL,
+    gateway_id VARCHAR(50),
+    location_id INTEGER,
+    state_id INTEGER,
+    organization_id INTEGER,
+    
+    avg_voltage NUMERIC(10,3),
+    avg_current NUMERIC(10,3),
+    avg_power_factor NUMERIC(5,3),
+    frequency NUMERIC(6,2),
+    energy_kwh NUMERIC(18,6),
+    energy_kvah NUMERIC(18,6),
+    demand_active NUMERIC(15,3),
+    demand_reactive NUMERIC(15,3),
+    demand_apparent NUMERIC(15,3),
+    
+    raw_data JSONB,
+    
+    CONSTRAINT fk_meter_main_total_meter FOREIGN KEY (meter_id) 
+        REFERENCES meters(meter_id) ON DELETE CASCADE
+);
+
+SELECT create_hypertable('meter_telemetry_main_total', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+
+CREATE INDEX idx_mmt_meter_time ON meter_telemetry_main_total(meter_id, time DESC);
+CREATE INDEX idx_mmt_location_time ON meter_telemetry_main_total(location_id, time DESC);
+CREATE INDEX idx_mmt_org_time ON meter_telemetry_main_total(organization_id, time DESC);
+
+-- ============================================
+-- STEP 10c: METER_TELEMETRY_SCHNEIDER_PHASE (Time-series)
+-- ============================================
+CREATE TABLE meter_telemetry_schneider_phase (
+    time TIMESTAMPTZ NOT NULL,
+    meter_id BIGINT NOT NULL,
+    gateway_id VARCHAR(50),
+    location_id INTEGER,
+    state_id INTEGER,
+    organization_id INTEGER,
+    phase VARCHAR(2) NOT NULL CHECK (phase IN ('L1', 'L2', 'L3')),
+    
+    voltage NUMERIC(10,3),
+    current NUMERIC(10,3),
+    active_power NUMERIC(15,3),
+    power_factor NUMERIC(5,3),
+    apparent_power NUMERIC(15,3),
+    
+    CONSTRAINT fk_meter_schneider_phase_meter FOREIGN KEY (meter_id) 
+        REFERENCES meters(meter_id) ON DELETE CASCADE
+);
+
+SELECT create_hypertable('meter_telemetry_schneider_phase', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+
+CREATE INDEX idx_ms_meter_phase_time ON meter_telemetry_schneider_phase(meter_id, phase, time DESC);
+CREATE INDEX idx_ms_location_time ON meter_telemetry_schneider_phase(location_id, time DESC);
+CREATE INDEX idx_ms_org_time ON meter_telemetry_schneider_phase(organization_id, time DESC);
+
+-- ============================================
+-- STEP 10d: METER_TELEMETRY_SCHNEIDER_TOTAL (Time-series)
+-- ============================================
+CREATE TABLE meter_telemetry_schneider_total (
+    time TIMESTAMPTZ NOT NULL,
+    meter_id BIGINT NOT NULL,
+    gateway_id VARCHAR(50),
+    location_id INTEGER,
+    state_id INTEGER,
+    organization_id INTEGER,
+    
+    avg_power_factor NUMERIC(5,3),
+    energy_kwh NUMERIC(18,6),
+    energy_kvah NUMERIC(18,6),
+    
+    raw_data JSONB,
+    
+    CONSTRAINT fk_meter_schneider_total_meter FOREIGN KEY (meter_id) 
+        REFERENCES meters(meter_id) ON DELETE CASCADE
+);
+
+SELECT create_hypertable('meter_telemetry_schneider_total', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+
+CREATE INDEX idx_mst_meter_time ON meter_telemetry_schneider_total(meter_id, time DESC);
+CREATE INDEX idx_mst_location_time ON meter_telemetry_schneider_total(location_id, time DESC);
+CREATE INDEX idx_mst_org_time ON meter_telemetry_schneider_total(organization_id, time DESC);
+
+-- ============================================
 -- STEP 11: OPTIMIZER_TELEMETRY (Time-series)
 -- ============================================
 CREATE TABLE optimizer_telemetry (
@@ -414,6 +534,26 @@ CREATE TRIGGER trigger_meter_3phase_total_last_seen
     FOR EACH ROW
     EXECUTE FUNCTION update_meter_last_seen();
 
+CREATE TRIGGER trigger_meter_main_phase_last_seen
+    AFTER INSERT ON meter_telemetry_main_phase
+    FOR EACH ROW
+    EXECUTE FUNCTION update_meter_last_seen();
+
+CREATE TRIGGER trigger_meter_main_total_last_seen
+    AFTER INSERT ON meter_telemetry_main_total
+    FOR EACH ROW
+    EXECUTE FUNCTION update_meter_last_seen();
+
+CREATE TRIGGER trigger_meter_schneider_phase_last_seen
+    AFTER INSERT ON meter_telemetry_schneider_phase
+    FOR EACH ROW
+    EXECUTE FUNCTION update_meter_last_seen();
+
+CREATE TRIGGER trigger_meter_schneider_total_last_seen
+    AFTER INSERT ON meter_telemetry_schneider_total
+    FOR EACH ROW
+    EXECUTE FUNCTION update_meter_last_seen();
+
 ---
 
 CREATE OR REPLACE FUNCTION update_optimizer_last_seen()
@@ -450,6 +590,22 @@ ALTER TABLE meter_telemetry_3phase_total SET (timescaledb.compress, timescaledb.
 SELECT add_compression_policy('meter_telemetry_3phase_total', INTERVAL '7 days', if_not_exists => TRUE);
 SELECT add_retention_policy('meter_telemetry_3phase_total', INTERVAL '180 days', if_not_exists => TRUE);
 
+ALTER TABLE meter_telemetry_main_phase SET (timescaledb.compress, timescaledb.compress_segmentby = 'meter_id,phase,organization_id');
+SELECT add_compression_policy('meter_telemetry_main_phase', INTERVAL '7 days', if_not_exists => TRUE);
+SELECT add_retention_policy('meter_telemetry_main_phase', INTERVAL '180 days', if_not_exists => TRUE);
+
+ALTER TABLE meter_telemetry_main_total SET (timescaledb.compress, timescaledb.compress_segmentby = 'meter_id,organization_id');
+SELECT add_compression_policy('meter_telemetry_main_total', INTERVAL '7 days', if_not_exists => TRUE);
+SELECT add_retention_policy('meter_telemetry_main_total', INTERVAL '180 days', if_not_exists => TRUE);
+
+ALTER TABLE meter_telemetry_schneider_phase SET (timescaledb.compress, timescaledb.compress_segmentby = 'meter_id,phase,organization_id');
+SELECT add_compression_policy('meter_telemetry_schneider_phase', INTERVAL '7 days', if_not_exists => TRUE);
+SELECT add_retention_policy('meter_telemetry_schneider_phase', INTERVAL '180 days', if_not_exists => TRUE);
+
+ALTER TABLE meter_telemetry_schneider_total SET (timescaledb.compress, timescaledb.compress_segmentby = 'meter_id,organization_id');
+SELECT add_compression_policy('meter_telemetry_schneider_total', INTERVAL '7 days', if_not_exists => TRUE);
+SELECT add_retention_policy('meter_telemetry_schneider_total', INTERVAL '180 days', if_not_exists => TRUE);
+
 ALTER TABLE optimizer_telemetry SET (timescaledb.compress, timescaledb.compress_segmentby = 'optimizer_id,organization_id');
 SELECT add_compression_policy('optimizer_telemetry', INTERVAL '7 days', if_not_exists => TRUE);
 SELECT add_retention_policy('optimizer_telemetry', INTERVAL '180 days', if_not_exists => TRUE);
@@ -481,7 +637,15 @@ VALUES (808263738, 'TEST_DEVICE_7001', 1, 'M-001', 'Single Phase Meter')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO meters (meter_id, gateway_id, meter_type, meter_code, meter_name)
-VALUES (8192, 'TEST_DEVICE_7001', 3, 'M-002', 'Three Phase Meter')
+VALUES (8192, 'TEST_DEVICE_7001', 0, 'M-003', 'Main Meter')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO meters (meter_id, gateway_id, meter_type, meter_code, meter_name)
+VALUES (8193, 'TEST_DEVICE_7001', 3, 'M-002', 'Three Phase Meter')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO meters (meter_id, gateway_id, meter_type, meter_code, meter_name)
+VALUES (103, 'TEST_DEVICE_7001', 2, 'M-004', 'Schneider Meter')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO optimizers (optimizer_id, gateway_id, optimizer_code, optimizer_name, zone)

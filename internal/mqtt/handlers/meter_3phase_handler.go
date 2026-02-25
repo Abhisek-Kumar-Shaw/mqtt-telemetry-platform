@@ -44,8 +44,18 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, gatewayID string, paylo
 		return fmt.Errorf("parse error: %w", err)
 	}
 
-	// Extract meter code
-	meterCode := p.MeterCode // "M-004" from JSON (string code)
+	// Extract meter code and convert to string
+	var meterCode string
+	switch v := p.MeterCode.(type) {
+	case string:
+		meterCode = v
+	case float64:
+		meterCode = fmt.Sprintf("%.0f", v)
+	default:
+		h.logger.Warnf("3-phase meter MeterCode has unexpected type: %T", v)
+		return fmt.Errorf("invalid MeterCode type: %T", v)
+	}
+
 	if meterCode == "" {
 		h.logger.Warnf("Three-phase meter missing MeterCode")
 		return fmt.Errorf("missing MeterCode")

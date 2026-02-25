@@ -42,7 +42,17 @@ func (h *Meter1PhaseHandler) Handle(ctx context.Context, gatewayCode string, pay
 		return fmt.Errorf("parse error: %w", err)
 	}
 
-	meterCode := p.MeterCode // "M-003" from JSON
+	// Extract meter code and convert to string
+	var meterCode string
+	switch v := p.MeterCode.(type) {
+	case string:
+		meterCode = v
+	case float64:
+		meterCode = fmt.Sprintf("%.0f", v)
+	default:
+		h.logger.Warnf("1-phase meter MeterCode has unexpected type: %T", v)
+		return fmt.Errorf("invalid MeterCode type: %T", v)
+	}
 
 	if meterCode == "" {
 		h.logger.Warnf("Meter missing code")
