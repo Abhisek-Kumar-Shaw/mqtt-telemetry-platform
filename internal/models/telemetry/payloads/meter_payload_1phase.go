@@ -2,11 +2,11 @@ package payloads
 
 // MeterPayload1Phase represents incoming single-phase meter JSON
 type MeterPayload1Phase struct {
-	Timestamp    interface{}          `json:"TimeStamp"`
-	SubstationID interface{}          `json:"s_id"`
-	MeterCode    string               `json:"m_id"` 
-	MeterType    int                  `json:"m_t"` 
-	MeterData    MeterData1Phase      `json:"m_data"`
+	Timestamp    interface{}     `json:"TimeStamp"`
+	SubstationID interface{}     `json:"s_id"`
+	MeterCode    interface{}     `json:"m_id"`
+	MeterType    int             `json:"m_t"`
+	MeterData    MeterData1Phase `json:"m_data"`
 }
 
 type MeterData1Phase struct {
