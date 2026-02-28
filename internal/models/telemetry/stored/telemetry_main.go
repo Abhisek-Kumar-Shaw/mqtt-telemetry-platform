@@ -1,14 +1,16 @@
 package stored
 
+import "time"
+
 // TelemetryMainPhase represents per-line main meter (m_t: 0) data
 type TelemetryMainPhase struct {
-	Time           int64  `db:"time"`
-	MeterID        int64  `db:"meter_id"`
-	GatewayID      string `db:"gateway_id"`
-	LocationID     int    `db:"location_id"`
-	StateID        int    `db:"state_id"`
-	OrganizationID int    `db:"organization_id"`
-	Phase          string `db:"phase"` // L1, L2, L3
+	Time           time.Time `db:"time"`
+	MeterID        int64     `db:"meter_id"`
+	GatewayID      string    `db:"gateway_id"`
+	LocationID     int       `db:"location_id"`
+	StateID        int       `db:"state_id"`
+	OrganizationID int       `db:"organization_id"`
+	Phase          string    `db:"phase"` // L1, L2, L3
 
 	Voltage       *float64 `db:"voltage"`
 	Current       *float64 `db:"current"`
@@ -19,12 +21,12 @@ type TelemetryMainPhase struct {
 
 // TelemetryMainTotal represents total/aggregate main meter data
 type TelemetryMainTotal struct {
-	Time           int64  `db:"time"`
-	MeterID        int64  `db:"meter_id"`
-	GatewayID      string `db:"gateway_id"`
-	LocationID     int    `db:"location_id"`
-	StateID        int    `db:"state_id"`
-	OrganizationID int    `db:"organization_id"`
+	Time           time.Time `db:"time"`
+	MeterID        int64     `db:"meter_id"`
+	GatewayID      string    `db:"gateway_id"`
+	LocationID     int       `db:"location_id"`
+	StateID        int       `db:"state_id"`
+	OrganizationID int       `db:"organization_id"`
 
 	AvgVoltage     *float64 `db:"avg_voltage"`
 	AvgCurrent     *float64 `db:"avg_current"`
