@@ -81,19 +81,7 @@ func (h *MeterMainHandler) Handle(ctx context.Context, gatewayID string, payload
 	h.logger.Infof("Meter hierarchy found: meter_code=%s, meter_id=%d, gateway=%s, location=%d, state=%d, org=%d",
 		meterCode, hierarchy.MeterID, hierarchy.GatewayID, hierarchy.LocationID, hierarchy.StateID, hierarchy.OrganizationID)
 
-	// Convert timestamp to int64 (Unix seconds)
-	var ts int64
-	switch v := p.Timestamp.(type) {
-	case float64:
-		ts = int64(v)
-	case int:
-		ts = int64(v)
-	case int64:
-		ts = v
-	default:
-		h.logger.Warnf("Unexpected timestamp type: %T, using 0", v)
-		ts = 0
-	}
+	ts := utils.UnixToTimestampTZ(p.Timestamp)
 
 	// ========================================
 	// Insert per-phase data (L1, L2, L3)
