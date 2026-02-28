@@ -227,7 +227,7 @@ CREATE INDEX idx_gt_org_time ON gateway_telemetry(organization_id, time DESC);
 -- STEP 8: METER_TELEMETRY_1PHASE (Time-series)
 -- ============================================
 CREATE TABLE meter_telemetry_1phase (
-    time TIMESTAMPTZ NOT NULL,
+    time BIGINT NOT NULL,
     meter_id BIGINT NOT NULL,
     gateway_id VARCHAR(50),
     location_id INTEGER,
@@ -261,7 +261,7 @@ CREATE INDEX idx_m1_org_time ON meter_telemetry_1phase(organization_id, time DES
 -- STEP 9: METER_TELEMETRY_3PHASE_PHASE (Time-series)
 -- ============================================
 CREATE TABLE meter_telemetry_3phase_phase (
-    time TIMESTAMPTZ NOT NULL,
+    time BIGINT NOT NULL,
     meter_id BIGINT NOT NULL,
     gateway_id VARCHAR(50),
     location_id INTEGER,
@@ -289,7 +289,7 @@ CREATE INDEX idx_m3p_org_time ON meter_telemetry_3phase_phase(organization_id, t
 -- STEP 10: METER_TELEMETRY_3PHASE_TOTAL (Time-series)
 -- ============================================
 CREATE TABLE meter_telemetry_3phase_total (
-    time TIMESTAMPTZ NOT NULL,
+    time BIGINT NOT NULL,
     meter_id BIGINT NOT NULL,
     gateway_id VARCHAR(50),
     location_id INTEGER,
@@ -322,7 +322,7 @@ CREATE INDEX idx_m3t_org_time ON meter_telemetry_3phase_total(organization_id, t
 -- STEP 10a: METER_TELEMETRY_MAIN_PHASE (Time-series)
 -- ============================================
 CREATE TABLE meter_telemetry_main_phase (
-    time TIMESTAMPTZ NOT NULL,
+    time BIGINT NOT NULL,
     meter_id BIGINT NOT NULL,
     gateway_id VARCHAR(50),
     location_id INTEGER,
@@ -350,7 +350,7 @@ CREATE INDEX idx_mm_org_time ON meter_telemetry_main_phase(organization_id, time
 -- STEP 10b: METER_TELEMETRY_MAIN_TOTAL (Time-series)
 -- ============================================
 CREATE TABLE meter_telemetry_main_total (
-    time TIMESTAMPTZ NOT NULL,
+    time BIGINT NOT NULL,
     meter_id BIGINT NOT NULL,
     gateway_id VARCHAR(50),
     location_id INTEGER,
@@ -383,7 +383,7 @@ CREATE INDEX idx_mmt_org_time ON meter_telemetry_main_total(organization_id, tim
 -- STEP 10c: METER_TELEMETRY_SCHNEIDER_PHASE (Time-series)
 -- ============================================
 CREATE TABLE meter_telemetry_schneider_phase (
-    time TIMESTAMPTZ NOT NULL,
+    time BIGINT NOT NULL,
     meter_id BIGINT NOT NULL,
     gateway_id VARCHAR(50),
     location_id INTEGER,
@@ -411,7 +411,7 @@ CREATE INDEX idx_ms_org_time ON meter_telemetry_schneider_phase(organization_id,
 -- STEP 10d: METER_TELEMETRY_SCHNEIDER_TOTAL (Time-series)
 -- ============================================
 CREATE TABLE meter_telemetry_schneider_total (
-    time TIMESTAMPTZ NOT NULL,
+    time BIGINT NOT NULL,
     meter_id BIGINT NOT NULL,
     gateway_id VARCHAR(50),
     location_id INTEGER,
