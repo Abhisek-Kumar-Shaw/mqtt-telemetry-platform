@@ -69,7 +69,19 @@ func (h *GatewayHandler) Handle(ctx context.Context, gatewayCode string, payload
 	h.logger.Infof("Gateway hierarchy found: gateway_code=%s, location=%d, state=%d, org=%d",
 		p.GatewayCode, hierarchy.LocationID, hierarchy.StateID, hierarchy.OrganizationID)
 
-	ts := utils.UnixToTimestampTZ(p.TimeStamp)
+	// Convert timestamp to int64 (Unix seconds)
+	var ts int64
+	switch v := p.TimeStamp.(type) {
+	case float64:
+		ts = int64(v)
+	case int:
+		ts = int64(v)
+	case int64:
+		ts = v
+	default:
+		h.logger.Warnf("Unexpected timestamp type: %T, using 0", v)
+		ts = 0
+	}
 
 	// ========================================
 	// Insert Gateway Telemetry
