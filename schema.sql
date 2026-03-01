@@ -216,7 +216,7 @@ CREATE TABLE gateway_telemetry (
         REFERENCES gateways(gateway_id) ON DELETE CASCADE
 );
 
-SELECT create_hypertable('gateway_telemetry', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+SELECT create_hypertable('gateway_telemetry', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
 CREATE INDEX idx_gt_gateway_time ON gateway_telemetry(gateway_id, time DESC);
 CREATE INDEX idx_gt_location_time ON gateway_telemetry(location_id, time DESC);
@@ -251,7 +251,7 @@ CREATE TABLE meter_telemetry_1phase (
         REFERENCES meters(meter_id) ON DELETE CASCADE
 );
 
-SELECT create_hypertable('meter_telemetry_1phase', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+SELECT create_hypertable('meter_telemetry_1phase', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
 CREATE INDEX idx_m1_meter_time ON meter_telemetry_1phase(meter_id, time DESC);
 CREATE INDEX idx_m1_location_time ON meter_telemetry_1phase(location_id, time DESC);
@@ -279,7 +279,7 @@ CREATE TABLE meter_telemetry_3phase_phase (
         REFERENCES meters(meter_id) ON DELETE CASCADE
 );
 
-SELECT create_hypertable('meter_telemetry_3phase_phase', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+SELECT create_hypertable('meter_telemetry_3phase_phase', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
 CREATE INDEX idx_m3p_meter_phase_time ON meter_telemetry_3phase_phase(meter_id, phase, time DESC);
 CREATE INDEX idx_m3p_location_time ON meter_telemetry_3phase_phase(location_id, time DESC);
@@ -312,7 +312,7 @@ CREATE TABLE meter_telemetry_3phase_total (
         REFERENCES meters(meter_id) ON DELETE CASCADE
 );
 
-SELECT create_hypertable('meter_telemetry_3phase_total', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+SELECT create_hypertable('meter_telemetry_3phase_total', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
 CREATE INDEX idx_m3t_meter_time ON meter_telemetry_3phase_total(meter_id, time DESC);
 CREATE INDEX idx_m3t_location_time ON meter_telemetry_3phase_total(location_id, time DESC);
@@ -340,7 +340,7 @@ CREATE TABLE meter_telemetry_main_phase (
         REFERENCES meters(meter_id) ON DELETE CASCADE
 );
 
-SELECT create_hypertable('meter_telemetry_main_phase', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+SELECT create_hypertable('meter_telemetry_main_phase', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
 CREATE INDEX idx_mm_meter_phase_time ON meter_telemetry_main_phase(meter_id, phase, time DESC);
 CREATE INDEX idx_mm_location_time ON meter_telemetry_main_phase(location_id, time DESC);
@@ -373,7 +373,7 @@ CREATE TABLE meter_telemetry_main_total (
         REFERENCES meters(meter_id) ON DELETE CASCADE
 );
 
-SELECT create_hypertable('meter_telemetry_main_total', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+SELECT create_hypertable('meter_telemetry_main_total', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
 CREATE INDEX idx_mmt_meter_time ON meter_telemetry_main_total(meter_id, time DESC);
 CREATE INDEX idx_mmt_location_time ON meter_telemetry_main_total(location_id, time DESC);
@@ -401,7 +401,7 @@ CREATE TABLE meter_telemetry_schneider_phase (
         REFERENCES meters(meter_id) ON DELETE CASCADE
 );
 
-SELECT create_hypertable('meter_telemetry_schneider_phase', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+SELECT create_hypertable('meter_telemetry_schneider_phase', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
 CREATE INDEX idx_ms_meter_phase_time ON meter_telemetry_schneider_phase(meter_id, phase, time DESC);
 CREATE INDEX idx_ms_location_time ON meter_telemetry_schneider_phase(location_id, time DESC);
@@ -428,7 +428,7 @@ CREATE TABLE meter_telemetry_schneider_total (
         REFERENCES meters(meter_id) ON DELETE CASCADE
 );
 
-SELECT create_hypertable('meter_telemetry_schneider_total', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+SELECT create_hypertable('meter_telemetry_schneider_total', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
 CREATE INDEX idx_mst_meter_time ON meter_telemetry_schneider_total(meter_id, time DESC);
 CREATE INDEX idx_mst_location_time ON meter_telemetry_schneider_total(location_id, time DESC);
@@ -461,7 +461,7 @@ CREATE TABLE optimizer_telemetry (
         REFERENCES optimizers(optimizer_id) ON DELETE CASCADE
 );
 
-SELECT create_hypertable('optimizer_telemetry', 'time', if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 day');
+SELECT create_hypertable('optimizer_telemetry', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
 CREATE INDEX idx_ot_optimizer_time ON optimizer_telemetry(optimizer_id, time DESC);
 CREATE INDEX idx_ot_location_time ON optimizer_telemetry(location_id, time DESC);
