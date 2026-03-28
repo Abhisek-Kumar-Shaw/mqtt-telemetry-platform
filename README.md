@@ -86,11 +86,20 @@ docker-compose up -d
 See environment variables in Quick Start section.
 
 ## Production Deployment
+Local development continues to use [docker-compose.yml](/Users/abhisek/Desktop/GO-Project/POC_code/docker-compose.yml), which starts the bundled `postgres` container.
 
-2. Unit tests (Phase 7)
-3. Integration tests (Phase 8)
-4. Code quality checks (Phase 9)
-5. Load testing and staging deployment
+For production with an external PostgreSQL database:
+
+1. Edit [`.env.production`](/Users/abhisek/Desktop/GO-Project/POC_code/.env.production) and set the database credentials.
+2. The production DB host is already set to `10.10.1.97`.
+3. Fill the password on the `DB_PASSWORD=` line in [`.env.production`](/Users/abhisek/Desktop/GO-Project/POC_code/.env.production).
+4. Start the production stack with:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+The production compose file does not start a local `postgres` container. It uses the DB values from [`.env.production`](/Users/abhisek/Desktop/GO-Project/POC_code/.env.production) instead.
 
 ## Support
 

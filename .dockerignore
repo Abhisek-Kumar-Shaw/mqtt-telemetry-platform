@@ -2,6 +2,7 @@ bin/
 .git/
 .gitignore
 .env
+.env.production
 .DS_Store
 *.log
 node_modules/
