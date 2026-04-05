@@ -9,23 +9,11 @@
 CREATE EXTENSION IF NOT EXISTS timescaledb CASCADE;
 
 -- ============================================
--- DROP EXISTING TABLES (Clean slate)
+-- BOOTSTRAP NOTES
 -- ============================================
-DROP TABLE IF EXISTS optimizer_telemetry CASCADE;
-DROP TABLE IF EXISTS gateway_telemetry CASCADE;
-DROP TABLE IF EXISTS meter_telemetry_schneider_total CASCADE;
-DROP TABLE IF EXISTS meter_telemetry_schneider_phase CASCADE;
-DROP TABLE IF EXISTS meter_telemetry_main_total CASCADE;
-DROP TABLE IF EXISTS meter_telemetry_main_phase CASCADE;
-DROP TABLE IF EXISTS meter_telemetry_3phase_total CASCADE;
-DROP TABLE IF EXISTS meter_telemetry_3phase_phase CASCADE;
-DROP TABLE IF EXISTS meter_telemetry_1phase CASCADE;
-DROP TABLE IF EXISTS optimizers CASCADE;
-DROP TABLE IF EXISTS meters CASCADE;
-DROP TABLE IF EXISTS gateways CASCADE;
-DROP TABLE IF EXISTS locations CASCADE;
-DROP TABLE IF EXISTS states CASCADE;
-DROP TABLE IF EXISTS organizations CASCADE;
+-- This file is for bootstrapping a brand new database only.
+-- Do not use it to evolve an existing database.
+-- Add incremental schema changes under /migrations instead.
 
 -- ============================================
 -- STEP 1: ORGANIZATION (Multi-tenant root)
@@ -690,45 +678,3 @@ SELECT add_retention_policy('meter_telemetry_schneider_total', INTERVAL '180 day
 ALTER TABLE optimizer_telemetry SET (timescaledb.compress, timescaledb.compress_segmentby = 'optimizer_id,organization_id');
 SELECT add_compression_policy('optimizer_telemetry', INTERVAL '7 days', if_not_exists => TRUE);
 SELECT add_retention_policy('optimizer_telemetry', INTERVAL '180 days', if_not_exists => TRUE);
-
--- ============================================
--- SAMPLE DATA (Optional - for testing)
--- ============================================
-INSERT INTO organizations (organization_code, organization_name, industry, contact_email)
-VALUES ('SBI', 'State Bank of India', 'Banking', 'contact@sbi.co.in')
-ON CONFLICT DO NOTHING;
-
-INSERT INTO states (organization_id, state_code, state_name)
-SELECT organization_id, 'HR', 'Haryana'
-FROM organizations WHERE organization_code = 'SBI'
-ON CONFLICT DO NOTHING;
-
-INSERT INTO locations (state_id, location_code, location_name, city)
-SELECT state_id, 'GGN', 'Gurugram', 'Gurugram'
-FROM states WHERE state_code = 'HR'
-ON CONFLICT DO NOTHING;
-
-INSERT INTO gateways (gateway_id, location_id, gateway_code, gateway_name, firmware_version)
-SELECT 'TEST_DEVICE_7001', location_id, 'GW-001', 'Test Gateway', '1.0.0'
-FROM locations WHERE location_code = 'GGN'
-ON CONFLICT DO NOTHING;
-
-INSERT INTO meters (meter_id, gateway_id, meter_type, meter_code, meter_name)
-VALUES (808263738, 'TEST_DEVICE_7001', 1, 'M-001', 'Single Phase Meter')
-ON CONFLICT DO NOTHING;
-
-INSERT INTO meters (meter_id, gateway_id, meter_type, meter_code, meter_name)
-VALUES (8192, 'TEST_DEVICE_7001', 0, 'M-003', 'Main Meter')
-ON CONFLICT DO NOTHING;
-
-INSERT INTO meters (meter_id, gateway_id, meter_type, meter_code, meter_name)
-VALUES (8193, 'TEST_DEVICE_7001', 3, 'M-002', 'Three Phase Meter')
-ON CONFLICT DO NOTHING;
-
-INSERT INTO meters (meter_id, gateway_id, meter_type, meter_code, meter_name)
-VALUES (103, 'TEST_DEVICE_7001', 2, 'M-004', 'Schneider Meter')
-ON CONFLICT DO NOTHING;
-
-INSERT INTO optimizers (optimizer_id, gateway_id, optimizer_code, optimizer_name, zone)
-VALUES ('OPTIMIZER_0u01', 'TEST_DEVICE_7001', 'OPT-001', 'Optimizer 1', 'Zone A')
-ON CONFLICT DO NOTHING;

@@ -11,7 +11,6 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql
     restart: unless-stopped
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U iot_user -d iot_platform" ]
@@ -80,6 +79,7 @@ services:
       DB_NAME: iot_platform
       MQTT_BROKER_URL: tcp://mosquitto:1883
       MQTT_CLIENT_ID: nextgen-ingestion
+      LOAD_SAMPLE_DATA: "true"
       LOG_LEVEL: debug
     depends_on:
       postgres:

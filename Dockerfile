@@ -25,6 +25,12 @@ WORKDIR /root/
 
 # Copy binary from builder
 COPY --from=builder /app/bin/ingestion .
+COPY schema.sql ./schema.sql
+COPY seed.sql ./seed.sql
+COPY migrations ./migrations
+COPY scripts/run-migrations.sh ./run-migrations.sh
+COPY scripts/docker-entrypoint.sh ./docker-entrypoint.sh
+RUN chmod +x ./run-migrations.sh ./docker-entrypoint.sh
 
 # Expose port if needed (for debugging/health checks)
 EXPOSE 8080
@@ -39,10 +45,13 @@ ENV LOG_LEVEL=info \
     DB_SSLMODE=disable \
     MQTT_BROKER_URL=tcp://localhost:1883 \
     MQTT_CLIENT_ID=nextgen-ingestion \
+    LOAD_SAMPLE_DATA=false \
+    RUN_DB_MIGRATIONS=true \
     SERVER_PORT=8080
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD pg_isready -h $DB_HOST -U $DB_USER -d $DB_NAME || exit 1
 
+ENTRYPOINT ["./docker-entrypoint.sh"]
 CMD ["./ingestion"]
