@@ -139,20 +139,20 @@ func main() {
 	}
 	defer subscriber.Close()
 
-	// Subscribe to topics
-	if err := subscriber.Subscribe(); err != nil {
-		log.Fatalf("Failed to subscribe to MQTT topics: %v", err)
-	}
-
-	log.Infof("✓ Connected to MQTT broker and subscribed to topics")
-
-	// Initialize Boot Handler (now that subscriber exists)
+	// Initialize Boot Handler before subscribing so boot topics cannot race a nil handler.
 	bootHandler = handlers.NewBootHandler(
 		pool, bootRepo, gatewayRepo, meterRepo, subscriber.GetMQTTClient(), log,
 	)
 	topicRouter.SetBootHandler(bootHandler)
 
 	log.Infof("✓ Boot handler initialized")
+
+	// Subscribe to topics
+	if err := subscriber.Subscribe(); err != nil {
+		log.Fatalf("Failed to subscribe to MQTT topics: %v", err)
+	}
+
+	log.Infof("✓ Connected to MQTT broker and subscribed to topics")
 
 	// ============================================
 	// STEP 8: Setup Health Check Handler

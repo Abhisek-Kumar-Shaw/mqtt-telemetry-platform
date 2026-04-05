@@ -82,11 +82,17 @@ func (tr *TopicRouter) Route(ctx context.Context, topic string, payload []byte) 
 
 	case "boot":
 		tr.logger.Debugf("Routing to boot handler for gateway: %s", gatewayCode)
+		if tr.bootHandler == nil {
+			return fmt.Errorf("boot handler not initialized")
+		}
 		tr.bootHandler.HandleBoot(topic, payload)
 		return nil
 
 	case "conf_ack":
 		tr.logger.Debugf("Routing to conf_ack handler for gateway: %s", gatewayCode)
+		if tr.bootHandler == nil {
+			return fmt.Errorf("boot handler not initialized")
+		}
 		tr.bootHandler.HandleConfAck(topic, payload)
 		return nil
 
