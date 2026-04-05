@@ -182,7 +182,7 @@ CREATE INDEX idx_optimizers_status ON optimizers(status);
 -- STEP 7: GATEWAY_TELEMETRY (Time-series)
 -- ============================================
 CREATE TABLE gateway_telemetry (
-    time TIMESTAMPTZ NOT NULL,
+    time BIGINT NOT NULL,
     gateway_id VARCHAR(50) NOT NULL,
     location_id INTEGER,
     state_id INTEGER,
@@ -211,6 +211,8 @@ CREATE TABLE gateway_telemetry (
     ph3_power_factor NUMERIC(5,2),
     
     raw_data JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     
     CONSTRAINT fk_gateway_telemetry FOREIGN KEY (gateway_id) 
         REFERENCES gateways(gateway_id) ON DELETE CASCADE
@@ -246,6 +248,8 @@ CREATE TABLE meter_telemetry_1phase (
     demand_apparent NUMERIC(15,3),
     
     raw_data JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     
     CONSTRAINT fk_meter_1phase_meter FOREIGN KEY (meter_id) 
         REFERENCES meters(meter_id) ON DELETE CASCADE
@@ -253,6 +257,7 @@ CREATE TABLE meter_telemetry_1phase (
 
 SELECT create_hypertable('meter_telemetry_1phase', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
+CREATE UNIQUE INDEX uq_m1_meter_time ON meter_telemetry_1phase(meter_id, time);
 CREATE INDEX idx_m1_meter_time ON meter_telemetry_1phase(meter_id, time DESC);
 CREATE INDEX idx_m1_location_time ON meter_telemetry_1phase(location_id, time DESC);
 CREATE INDEX idx_m1_org_time ON meter_telemetry_1phase(organization_id, time DESC);
@@ -274,6 +279,8 @@ CREATE TABLE meter_telemetry_3phase_phase (
     power_factor NUMERIC(5,3),
     active_power NUMERIC(15,3),
     apparent_power NUMERIC(15,3),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     
     CONSTRAINT fk_meter_3p_phase_meter FOREIGN KEY (meter_id) 
         REFERENCES meters(meter_id) ON DELETE CASCADE
@@ -281,6 +288,7 @@ CREATE TABLE meter_telemetry_3phase_phase (
 
 SELECT create_hypertable('meter_telemetry_3phase_phase', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
+CREATE UNIQUE INDEX uq_m3p_meter_phase_time ON meter_telemetry_3phase_phase(meter_id, phase, time);
 CREATE INDEX idx_m3p_meter_phase_time ON meter_telemetry_3phase_phase(meter_id, phase, time DESC);
 CREATE INDEX idx_m3p_location_time ON meter_telemetry_3phase_phase(location_id, time DESC);
 CREATE INDEX idx_m3p_org_time ON meter_telemetry_3phase_phase(organization_id, time DESC);
@@ -307,6 +315,8 @@ CREATE TABLE meter_telemetry_3phase_total (
     demand_apparent NUMERIC(15,3),
     
     raw_data JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     
     CONSTRAINT fk_meter_3p_total_meter FOREIGN KEY (meter_id) 
         REFERENCES meters(meter_id) ON DELETE CASCADE
@@ -314,6 +324,7 @@ CREATE TABLE meter_telemetry_3phase_total (
 
 SELECT create_hypertable('meter_telemetry_3phase_total', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
+CREATE UNIQUE INDEX uq_m3t_meter_time ON meter_telemetry_3phase_total(meter_id, time);
 CREATE INDEX idx_m3t_meter_time ON meter_telemetry_3phase_total(meter_id, time DESC);
 CREATE INDEX idx_m3t_location_time ON meter_telemetry_3phase_total(location_id, time DESC);
 CREATE INDEX idx_m3t_org_time ON meter_telemetry_3phase_total(organization_id, time DESC);
@@ -335,6 +346,8 @@ CREATE TABLE meter_telemetry_main_phase (
     power_factor NUMERIC(5,3),
     active_power NUMERIC(15,3),
     apparent_power NUMERIC(15,3),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     
     CONSTRAINT fk_meter_main_phase_meter FOREIGN KEY (meter_id) 
         REFERENCES meters(meter_id) ON DELETE CASCADE
@@ -342,6 +355,7 @@ CREATE TABLE meter_telemetry_main_phase (
 
 SELECT create_hypertable('meter_telemetry_main_phase', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
+CREATE UNIQUE INDEX uq_mm_meter_phase_time ON meter_telemetry_main_phase(meter_id, phase, time);
 CREATE INDEX idx_mm_meter_phase_time ON meter_telemetry_main_phase(meter_id, phase, time DESC);
 CREATE INDEX idx_mm_location_time ON meter_telemetry_main_phase(location_id, time DESC);
 CREATE INDEX idx_mm_org_time ON meter_telemetry_main_phase(organization_id, time DESC);
@@ -368,6 +382,8 @@ CREATE TABLE meter_telemetry_main_total (
     demand_apparent NUMERIC(15,3),
     
     raw_data JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     
     CONSTRAINT fk_meter_main_total_meter FOREIGN KEY (meter_id) 
         REFERENCES meters(meter_id) ON DELETE CASCADE
@@ -375,6 +391,7 @@ CREATE TABLE meter_telemetry_main_total (
 
 SELECT create_hypertable('meter_telemetry_main_total', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
+CREATE UNIQUE INDEX uq_mmt_meter_time ON meter_telemetry_main_total(meter_id, time);
 CREATE INDEX idx_mmt_meter_time ON meter_telemetry_main_total(meter_id, time DESC);
 CREATE INDEX idx_mmt_location_time ON meter_telemetry_main_total(location_id, time DESC);
 CREATE INDEX idx_mmt_org_time ON meter_telemetry_main_total(organization_id, time DESC);
@@ -396,6 +413,8 @@ CREATE TABLE meter_telemetry_schneider_phase (
     active_power NUMERIC(15,3),
     power_factor NUMERIC(5,3),
     apparent_power NUMERIC(15,3),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     
     CONSTRAINT fk_meter_schneider_phase_meter FOREIGN KEY (meter_id) 
         REFERENCES meters(meter_id) ON DELETE CASCADE
@@ -403,6 +422,7 @@ CREATE TABLE meter_telemetry_schneider_phase (
 
 SELECT create_hypertable('meter_telemetry_schneider_phase', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
+CREATE UNIQUE INDEX uq_ms_meter_phase_time ON meter_telemetry_schneider_phase(meter_id, phase, time);
 CREATE INDEX idx_ms_meter_phase_time ON meter_telemetry_schneider_phase(meter_id, phase, time DESC);
 CREATE INDEX idx_ms_location_time ON meter_telemetry_schneider_phase(location_id, time DESC);
 CREATE INDEX idx_ms_org_time ON meter_telemetry_schneider_phase(organization_id, time DESC);
@@ -423,6 +443,8 @@ CREATE TABLE meter_telemetry_schneider_total (
     energy_kvah NUMERIC(18,6),
     
     raw_data JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     
     CONSTRAINT fk_meter_schneider_total_meter FOREIGN KEY (meter_id) 
         REFERENCES meters(meter_id) ON DELETE CASCADE
@@ -430,6 +452,7 @@ CREATE TABLE meter_telemetry_schneider_total (
 
 SELECT create_hypertable('meter_telemetry_schneider_total', 'time', if_not_exists => TRUE, chunk_time_interval => 86400000);
 
+CREATE UNIQUE INDEX uq_mst_meter_time ON meter_telemetry_schneider_total(meter_id, time);
 CREATE INDEX idx_mst_meter_time ON meter_telemetry_schneider_total(meter_id, time DESC);
 CREATE INDEX idx_mst_location_time ON meter_telemetry_schneider_total(location_id, time DESC);
 CREATE INDEX idx_mst_org_time ON meter_telemetry_schneider_total(organization_id, time DESC);
@@ -438,7 +461,7 @@ CREATE INDEX idx_mst_org_time ON meter_telemetry_schneider_total(organization_id
 -- STEP 11: OPTIMIZER_TELEMETRY (Time-series)
 -- ============================================
 CREATE TABLE optimizer_telemetry (
-    time TIMESTAMPTZ NOT NULL,
+    time BIGINT NOT NULL,
     optimizer_id VARCHAR(50) NOT NULL,
     gateway_id VARCHAR(50),
     location_id INTEGER,
@@ -456,6 +479,8 @@ CREATE TABLE optimizer_telemetry (
     comp_status VARCHAR(20),
     
     raw_data JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     
     CONSTRAINT fk_optimizer_telemetry FOREIGN KEY (optimizer_id) 
         REFERENCES optimizers(optimizer_id) ON DELETE CASCADE
@@ -496,8 +521,9 @@ CREATE OR REPLACE FUNCTION update_gateway_last_seen()
 RETURNS TRIGGER AS $$
 BEGIN
     UPDATE gateways 
-    SET last_seen = NEW.time, updated_at = NOW()
-    WHERE gateway_id = NEW.gateway_id;
+    SET last_seen = TO_TIMESTAMP(NEW.time), updated_at = NOW()
+    WHERE gateway_id = NEW.gateway_id
+      AND (last_seen IS NULL OR last_seen < TO_TIMESTAMP(NEW.time));
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -513,8 +539,9 @@ CREATE OR REPLACE FUNCTION update_meter_last_seen()
 RETURNS TRIGGER AS $$
 BEGIN
     UPDATE meters 
-    SET last_seen = NEW.time, updated_at = NOW()
-    WHERE meter_id = NEW.meter_id;
+    SET last_seen = TO_TIMESTAMP(NEW.time), updated_at = NOW()
+    WHERE meter_id = NEW.meter_id
+      AND (last_seen IS NULL OR last_seen < TO_TIMESTAMP(NEW.time));
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -560,11 +587,65 @@ CREATE OR REPLACE FUNCTION update_optimizer_last_seen()
 RETURNS TRIGGER AS $$
 BEGIN
     UPDATE optimizers 
-    SET last_seen = NEW. time, updated_at = NOW()
-    WHERE optimizer_id = NEW.optimizer_id;
+    SET last_seen = TO_TIMESTAMP(NEW.time), updated_at = NOW()
+    WHERE optimizer_id = NEW.optimizer_id
+      AND (last_seen IS NULL OR last_seen < TO_TIMESTAMP(NEW.time));
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION set_telemetry_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trigger_gateway_telemetry_updated_at
+    BEFORE UPDATE ON gateway_telemetry
+    FOR EACH ROW
+    EXECUTE FUNCTION set_telemetry_updated_at();
+
+CREATE TRIGGER trigger_meter_1phase_updated_at
+    BEFORE UPDATE ON meter_telemetry_1phase
+    FOR EACH ROW
+    EXECUTE FUNCTION set_telemetry_updated_at();
+
+CREATE TRIGGER trigger_meter_3phase_phase_updated_at
+    BEFORE UPDATE ON meter_telemetry_3phase_phase
+    FOR EACH ROW
+    EXECUTE FUNCTION set_telemetry_updated_at();
+
+CREATE TRIGGER trigger_meter_3phase_total_updated_at
+    BEFORE UPDATE ON meter_telemetry_3phase_total
+    FOR EACH ROW
+    EXECUTE FUNCTION set_telemetry_updated_at();
+
+CREATE TRIGGER trigger_meter_main_phase_updated_at
+    BEFORE UPDATE ON meter_telemetry_main_phase
+    FOR EACH ROW
+    EXECUTE FUNCTION set_telemetry_updated_at();
+
+CREATE TRIGGER trigger_meter_main_total_updated_at
+    BEFORE UPDATE ON meter_telemetry_main_total
+    FOR EACH ROW
+    EXECUTE FUNCTION set_telemetry_updated_at();
+
+CREATE TRIGGER trigger_meter_schneider_phase_updated_at
+    BEFORE UPDATE ON meter_telemetry_schneider_phase
+    FOR EACH ROW
+    EXECUTE FUNCTION set_telemetry_updated_at();
+
+CREATE TRIGGER trigger_meter_schneider_total_updated_at
+    BEFORE UPDATE ON meter_telemetry_schneider_total
+    FOR EACH ROW
+    EXECUTE FUNCTION set_telemetry_updated_at();
+
+CREATE TRIGGER trigger_optimizer_telemetry_updated_at
+    BEFORE UPDATE ON optimizer_telemetry
+    FOR EACH ROW
+    EXECUTE FUNCTION set_telemetry_updated_at();
 
 CREATE TRIGGER trigger_optimizer_telemetry_last_seen
     AFTER INSERT ON optimizer_telemetry

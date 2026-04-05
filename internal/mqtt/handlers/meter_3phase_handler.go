@@ -81,40 +81,66 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, gatewayID string, paylo
 	h.logger.Infof("Meter hierarchy found: meter_code=%s, meter_id=%d, gateway=%s, location=%d, state=%d, org=%d",
 		meterCode, hierarchy.MeterID, hierarchy.GatewayID, hierarchy.LocationID, hierarchy.StateID, hierarchy.OrganizationID)
 
-	ts := utils.UnixToTimestampTZ(p.Timestamp)
+	ts := utils.Int64FromInterface(p.Timestamp)
+	if ts == 0 {
+		h.logger.Warnf("Unexpected timestamp value for three-phase meter: %v", p.Timestamp)
+	}
 
 	// ========================================
 	// Insert per-phase data (L1, L2, L3)
 	// ========================================
-	phases := map[string]payloads.PhaseData{
-		"L1": p.MeterData.L1,
-		"L2": p.MeterData.L2,
-		"L3": p.MeterData.L3,
-	}
-
-	for phaseName, phaseData := range phases {
-		phaseTelemetry := &stored.Telemetry3PhasePhase{
+	phaseRows := []*stored.Telemetry3PhasePhase{
+		{
 			Time:           ts,
 			MeterID:        hierarchy.MeterID,
 			GatewayID:      hierarchy.GatewayID,
 			LocationID:     hierarchy.LocationID,
 			StateID:        hierarchy.StateID,
 			OrganizationID: hierarchy.OrganizationID,
-			Phase:          phaseName,
-			Voltage:        utils.ParseFloat(phaseData.Voltage),
-			Current:        utils.ParseFloat(phaseData.Current),
-			PowerFactor:    utils.ParseFloat(phaseData.PowerFactor),
-			ActivePower:    utils.ParseFloat(phaseData.KW),
-			ApparentPower:  utils.ParseFloat(phaseData.KVA),
-		}
-
-		if err := h.repo3PhasePhase.Insert(ctx, phaseTelemetry); err != nil {
-			h.logger.WithError(err).Errorf("Failed to insert phase %s data", phaseName)
-			return err
-		}
-
-		h.logger.Debugf("✓ Inserted phase %s telemetry", phaseName)
+			Phase:          "L1",
+			Voltage:        utils.ParseFloat(p.MeterData.L1.Voltage),
+			Current:        utils.ParseFloat(p.MeterData.L1.Current),
+			PowerFactor:    utils.ParseFloat(p.MeterData.L1.PowerFactor),
+			ActivePower:    utils.ParseFloat(p.MeterData.L1.KW),
+			ApparentPower:  utils.ParseFloat(p.MeterData.L1.KVA),
+		},
+		{
+			Time:           ts,
+			MeterID:        hierarchy.MeterID,
+			GatewayID:      hierarchy.GatewayID,
+			LocationID:     hierarchy.LocationID,
+			StateID:        hierarchy.StateID,
+			OrganizationID: hierarchy.OrganizationID,
+			Phase:          "L2",
+			Voltage:        utils.ParseFloat(p.MeterData.L2.Voltage),
+			Current:        utils.ParseFloat(p.MeterData.L2.Current),
+			PowerFactor:    utils.ParseFloat(p.MeterData.L2.PowerFactor),
+			ActivePower:    utils.ParseFloat(p.MeterData.L2.KW),
+			ApparentPower:  utils.ParseFloat(p.MeterData.L2.KVA),
+		},
+		{
+			Time:           ts,
+			MeterID:        hierarchy.MeterID,
+			GatewayID:      hierarchy.GatewayID,
+			LocationID:     hierarchy.LocationID,
+			StateID:        hierarchy.StateID,
+			OrganizationID: hierarchy.OrganizationID,
+			Phase:          "L3",
+			Voltage:        utils.ParseFloat(p.MeterData.L3.Voltage),
+			Current:        utils.ParseFloat(p.MeterData.L3.Current),
+			PowerFactor:    utils.ParseFloat(p.MeterData.L3.PowerFactor),
+			ActivePower:    utils.ParseFloat(p.MeterData.L3.KW),
+			ApparentPower:  utils.ParseFloat(p.MeterData.L3.KVA),
+		},
 	}
+
+	if err := h.repo3PhasePhase.InsertMany(ctx, phaseRows); err != nil {
+		h.logger.WithError(err).Errorf("Failed to insert three-phase phase data")
+		return err
+	}
+
+	storedPhases := len(phaseRows)
+	h.logger.Debugf("✓ Inserted %d three-phase phase rows", storedPhases)
 
 	// ========================================
 	// Insert total/aggregate data
@@ -137,15 +163,22 @@ func (h *Meter3PhaseHandler) Handle(ctx context.Context, gatewayID string, paylo
 		DemandApparent: utils.ParseFloat(p.MeterData.DemandApparent),
 	}
 
-	if err := h.repo3PhaseTotal.Insert(ctx, totalTelemetry); err != nil {
+	totalStatus, err := h.repo3PhaseTotal.Insert(ctx, totalTelemetry)
+	if err != nil {
 		h.logger.WithError(err).Errorf("Failed to insert three-phase total data")
 		return err
 	}
 
+	if totalStatus != repositories.TelemetryStored {
+		h.logger.Infof("Skipping %s three-phase total telemetry: meter_code=%s, timestamp=%d",
+			totalStatus, meterCode, ts)
+		return nil
+	}
+
 	h.logger.Debugf("✓ Inserted total telemetry")
 
-	h.logger.Infof(" Processed three-phase meter: code=%s, meter_id=%d, phases=3, location=%d, org=%d",
-		meterCode, hierarchy.MeterID, hierarchy.LocationID, hierarchy.OrganizationID)
+	h.logger.Infof("Processed three-phase meter: code=%s, meter_id=%d, stored_phases=%d, location=%d, org=%d",
+		meterCode, hierarchy.MeterID, storedPhases, hierarchy.LocationID, hierarchy.OrganizationID)
 
 	return nil
 }

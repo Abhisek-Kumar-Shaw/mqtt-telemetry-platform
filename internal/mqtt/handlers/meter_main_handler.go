@@ -81,40 +81,71 @@ func (h *MeterMainHandler) Handle(ctx context.Context, gatewayID string, payload
 	h.logger.Infof("Meter hierarchy found: meter_code=%s, meter_id=%d, gateway=%s, location=%d, state=%d, org=%d",
 		meterCode, hierarchy.MeterID, hierarchy.GatewayID, hierarchy.LocationID, hierarchy.StateID, hierarchy.OrganizationID)
 
-	ts := utils.UnixToTimestampTZ(p.Timestamp)
+	ts := utils.Int64FromInterface(p.Timestamp)
+	if ts == 0 {
+		h.logger.Warnf("Unexpected timestamp value for main meter: %v", p.Timestamp)
+	}
+
+	if !p.MeterData.HasStructuredData() {
+		h.logger.Warnf("Invalid main meter payload shape for meter %s: expected m_data.L1/L2/L3/total fields", meterCode)
+		return fmt.Errorf("invalid main meter payload: expected nested m_data.L1/L2/L3/total fields for topic m0")
+	}
 
 	// ========================================
 	// Insert per-phase data (L1, L2, L3)
 	// ========================================
-	phases := map[string]payloads.PhaseDataMain{
-		"L1": p.MeterData.L1,
-		"L2": p.MeterData.L2,
-		"L3": p.MeterData.L3,
-	}
-
-	for phaseName, phaseData := range phases {
-		phaseTelemetry := &stored.TelemetryMainPhase{
+	phaseRows := []*stored.TelemetryMainPhase{
+		{
 			Time:           ts,
 			MeterID:        hierarchy.MeterID,
 			GatewayID:      hierarchy.GatewayID,
 			LocationID:     hierarchy.LocationID,
 			StateID:        hierarchy.StateID,
 			OrganizationID: hierarchy.OrganizationID,
-			Phase:          phaseName,
-			Voltage:        utils.ParseFloat(phaseData.Voltage),
-			Current:        utils.ParseFloat(phaseData.Current),
-			PowerFactor:    utils.ParseFloat(phaseData.PowerFactor),
-			ActivePower:    utils.ParseFloat(phaseData.KW),
-			ApparentPower:  utils.ParseFloat(phaseData.KVA),
-		}
-
-		if err := h.repoMainPhase.Insert(ctx, phaseTelemetry); err != nil {
-			h.logger.WithError(err).Errorf("Failed to insert phase %s data", phaseName)
-			return err
-		}
-
-		h.logger.Debugf("✓ Inserted phase %s telemetry", phaseName)
+			Phase:          "L1",
+			Voltage:        utils.ParseFloat(p.MeterData.L1.Voltage),
+			Current:        utils.ParseFloat(p.MeterData.L1.Current),
+			PowerFactor:    utils.ParseFloat(p.MeterData.L1.PowerFactor),
+			ActivePower:    utils.ParseFloat(p.MeterData.L1.KW),
+			ApparentPower:  utils.ParseFloat(p.MeterData.L1.KVA),
+		},
+		{
+			Time:           ts,
+			MeterID:        hierarchy.MeterID,
+			GatewayID:      hierarchy.GatewayID,
+			LocationID:     hierarchy.LocationID,
+			StateID:        hierarchy.StateID,
+			OrganizationID: hierarchy.OrganizationID,
+			Phase:          "L2",
+			Voltage:        utils.ParseFloat(p.MeterData.L2.Voltage),
+			Current:        utils.ParseFloat(p.MeterData.L2.Current),
+			PowerFactor:    utils.ParseFloat(p.MeterData.L2.PowerFactor),
+			ActivePower:    utils.ParseFloat(p.MeterData.L2.KW),
+			ApparentPower:  utils.ParseFloat(p.MeterData.L2.KVA),
+		},
+		{
+			Time:           ts,
+			MeterID:        hierarchy.MeterID,
+			GatewayID:      hierarchy.GatewayID,
+			LocationID:     hierarchy.LocationID,
+			StateID:        hierarchy.StateID,
+			OrganizationID: hierarchy.OrganizationID,
+			Phase:          "L3",
+			Voltage:        utils.ParseFloat(p.MeterData.L3.Voltage),
+			Current:        utils.ParseFloat(p.MeterData.L3.Current),
+			PowerFactor:    utils.ParseFloat(p.MeterData.L3.PowerFactor),
+			ActivePower:    utils.ParseFloat(p.MeterData.L3.KW),
+			ApparentPower:  utils.ParseFloat(p.MeterData.L3.KVA),
+		},
 	}
+
+	if err := h.repoMainPhase.InsertMany(ctx, phaseRows); err != nil {
+		h.logger.WithError(err).Errorf("Failed to insert main meter phase data")
+		return err
+	}
+
+	storedPhases := len(phaseRows)
+	h.logger.Debugf("✓ Inserted %d main meter phase rows", storedPhases)
 
 	// ========================================
 	// Insert total/aggregate data
@@ -137,15 +168,22 @@ func (h *MeterMainHandler) Handle(ctx context.Context, gatewayID string, payload
 		DemandApparent: utils.ParseFloat(p.MeterData.DemandApparent),
 	}
 
-	if err := h.repoMainTotal.Insert(ctx, totalTelemetry); err != nil {
+	totalStatus, err := h.repoMainTotal.Insert(ctx, totalTelemetry)
+	if err != nil {
 		h.logger.WithError(err).Errorf("Failed to insert main total data")
 		return err
 	}
 
+	if totalStatus != repositories.TelemetryStored {
+		h.logger.Infof("Skipping %s main meter total telemetry: meter_code=%s, timestamp=%d",
+			totalStatus, meterCode, ts)
+		return nil
+	}
+
 	h.logger.Debugf("✓ Inserted total telemetry")
 
-	h.logger.Infof("✓ Processed main meter: code=%s, meter_id=%d, phases=3, location=%d, org=%d",
-		meterCode, hierarchy.MeterID, hierarchy.LocationID, hierarchy.OrganizationID)
+	h.logger.Infof("✓ Processed main meter: code=%s, meter_id=%d, stored_phases=%d, location=%d, org=%d",
+		meterCode, hierarchy.MeterID, storedPhases, hierarchy.LocationID, hierarchy.OrganizationID)
 
 	return nil
 }

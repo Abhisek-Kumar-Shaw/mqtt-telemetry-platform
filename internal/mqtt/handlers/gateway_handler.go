@@ -69,7 +69,10 @@ func (h *GatewayHandler) Handle(ctx context.Context, gatewayCode string, payload
 	h.logger.Infof("Gateway hierarchy found: gateway_code=%s, location=%d, state=%d, org=%d",
 		p.GatewayCode, hierarchy.LocationID, hierarchy.StateID, hierarchy.OrganizationID)
 
-	ts := utils.UnixToTimestampTZ(p.TimeStamp)
+	ts := utils.Int64FromInterface(p.TimeStamp)
+	if ts == 0 {
+		h.logger.Warnf("Unexpected gateway timestamp value: %v", p.TimeStamp)
+	}
 
 	// ========================================
 	// Insert Gateway Telemetry
@@ -111,6 +114,9 @@ func (h *GatewayHandler) Handle(ctx context.Context, gatewayCode string, payload
 	// Insert Optimizer Telemetry
 	// (Multiple optimizers in one packet)
 	// ========================================
+	optimizers := make([]*devices.Optimizer, 0, len(p.OptimizerDetails))
+	optimizerTelemetryRows := make([]*stored.TelemetryOptimizer, 0, len(p.OptimizerDetails))
+
 	for idx := range p.OptimizerDetails {
 		od := &p.OptimizerDetails[idx]
 
@@ -121,7 +127,10 @@ func (h *GatewayHandler) Handle(ctx context.Context, gatewayCode string, payload
 
 		h.logger.Debugf("Processing optimizer: %s", od.OptimizerID)
 
-		optimizerTS := utils.UnixToTimestampTZ(od.TimeStamp)
+		optimizerTS := utils.Int64FromInterface(od.TimeStamp)
+		if optimizerTS == 0 {
+			h.logger.Warnf("Unexpected optimizer timestamp value: optimizer_id=%s timestamp=%v", od.OptimizerID, od.TimeStamp)
+		}
 
 		// Upsert optimizer master record
 		optimizer := &devices.Optimizer{
@@ -130,11 +139,7 @@ func (h *GatewayHandler) Handle(ctx context.Context, gatewayCode string, payload
 			FirmwareVersion: od.FirmwareVersion,
 			Status:          "active",
 		}
-
-		if err := h.optimizerRepo.Upsert(ctx, optimizer); err != nil {
-			h.logger.WithError(err).Warnf("Failed to upsert optimizer %s", od.OptimizerID)
-			// Continue anyway - don't fail on optimizer master upsert
-		}
+		optimizers = append(optimizers, optimizer)
 
 		// Insert optimizer telemetry
 		optimizerTelemetry := &stored.TelemetryOptimizer{
@@ -153,13 +158,26 @@ func (h *GatewayHandler) Handle(ctx context.Context, gatewayCode string, payload
 			OptimizerMode:   od.OptimizerMode,
 			CompStatus:      od.CompStatus,
 		}
+		optimizerTelemetryRows = append(optimizerTelemetryRows, optimizerTelemetry)
+	}
 
-		if err := h.telemetryOptRepo.Insert(ctx, optimizerTelemetry); err != nil {
-			h.logger.WithError(err).Errorf("Failed to insert optimizer telemetry for %s", od.OptimizerID)
-			return err
+	if err := h.optimizerRepo.UpsertMany(ctx, optimizers); err != nil {
+		h.logger.WithError(err).Warnf("Batch optimizer upsert failed, falling back to row-by-row upserts")
+		for _, optimizer := range optimizers {
+			if err := h.optimizerRepo.Upsert(ctx, optimizer); err != nil {
+				h.logger.WithError(err).Warnf("Failed to upsert optimizer %s", optimizer.OptimizerID)
+			}
 		}
+	}
 
-		h.logger.Debugf("✓ Inserted optimizer telemetry: %s", od.OptimizerID)
+	if err := h.telemetryOptRepo.InsertMany(ctx, optimizerTelemetryRows); err != nil {
+		h.logger.WithError(err).Warnf("Batch optimizer telemetry insert failed, falling back to row-by-row inserts")
+		for _, row := range optimizerTelemetryRows {
+			if err := h.telemetryOptRepo.Insert(ctx, row); err != nil {
+				h.logger.WithError(err).Errorf("Failed to insert optimizer telemetry for %s", row.OptimizerID)
+				return err
+			}
+		}
 	}
 
 	h.logger.Infof(" Processed gateway telemetry: gateway_code=%s, optimizers=%d",

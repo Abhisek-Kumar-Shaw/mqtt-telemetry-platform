@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/climatenextgen/POC_code/internal/models/hierarchy"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -10,12 +11,16 @@ import (
 
 // GatewayRepository handles gateway database operations
 type GatewayRepository struct {
-	pool *pgxpool.Pool
+	pool           *pgxpool.Pool
+	hierarchyCache *ttlCache[string, GatewayHierarchy]
 }
 
 // NewGatewayRepository creates a new gateway repository
 func NewGatewayRepository(pool *pgxpool.Pool) *GatewayRepository {
-	return &GatewayRepository{pool: pool}
+	return &GatewayRepository{
+		pool:           pool,
+		hierarchyCache: newTTLCache[string, GatewayHierarchy](5 * time.Minute),
+	}
 }
 
 // GetByID fetches gateway by ID
@@ -53,16 +58,16 @@ func (r *GatewayRepository) GetByCode(ctx context.Context, gatewayCode string) (
 	`
 
 	err := r.pool.QueryRow(ctx, sql, gatewayCode).Scan(
-		&gateway.GatewayID, 
-		&gateway.LocationID, 
-		&gateway.GatewayCode, 
+		&gateway.GatewayID,
+		&gateway.LocationID,
+		&gateway.GatewayCode,
 		&gateway.GatewayName,
-		&gateway.FirmwareVersion, 
-		&gateway.HardwareModel, 
+		&gateway.FirmwareVersion,
+		&gateway.HardwareModel,
 		&gateway.InstallationDate,
-		&gateway.Status, 
-		&gateway.LastSeen, 
-		&gateway.CreatedAt, 
+		&gateway.Status,
+		&gateway.LastSeen,
+		&gateway.CreatedAt,
 		&gateway.UpdatedAt,
 	)
 
@@ -83,6 +88,11 @@ type GatewayHierarchy struct {
 
 // NEW: GetHierarchyByGatewayCode fetches gateway with full hierarchy in ONE query
 func (r *GatewayRepository) GetHierarchyByGatewayCode(ctx context.Context, gatewayCode string) (*GatewayHierarchy, error) {
+	if cached, ok := r.hierarchyCache.Get(gatewayCode); ok {
+		hierarchy := cached
+		return &hierarchy, nil
+	}
+
 	hierarchy := &GatewayHierarchy{}
 
 	sql := `
@@ -108,5 +118,6 @@ func (r *GatewayRepository) GetHierarchyByGatewayCode(ctx context.Context, gatew
 		return nil, fmt.Errorf("gateway hierarchy not found: %w", err)
 	}
 
+	r.hierarchyCache.Set(gatewayCode, *hierarchy)
 	return hierarchy, nil
 }

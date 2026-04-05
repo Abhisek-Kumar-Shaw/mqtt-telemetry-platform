@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/climatenextgen/POC_code/internal/models/devices"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -10,12 +11,16 @@ import (
 
 // MeterRepository handles meter database operations
 type MeterRepository struct {
-	pool *pgxpool.Pool
+	pool           *pgxpool.Pool
+	hierarchyCache *ttlCache[string, MeterHierarchy]
 }
 
 // NewMeterRepository creates a new meter repository
 func NewMeterRepository(pool *pgxpool.Pool) *MeterRepository {
-	return &MeterRepository{pool: pool}
+	return &MeterRepository{
+		pool:           pool,
+		hierarchyCache: newTTLCache[string, MeterHierarchy](5 * time.Minute),
+	}
 }
 
 // Upsert creates or updates meter master record
@@ -32,6 +37,9 @@ func (r *MeterRepository) Upsert(ctx context.Context, meter *devices.Meter) erro
 		meter.MeterID, meter.GatewayID, meter.MeterType,
 		meter.MeterCode, meter.MeterName, meter.Status, meter.OptimizerID,
 	)
+	if meter.MeterCode != "" {
+		r.hierarchyCache.Delete(meter.MeterCode)
+	}
 
 	return err
 }
@@ -73,6 +81,11 @@ type MeterHierarchy struct {
 
 // NEW: GetHierarchyByMeterCode fetches meter with full hierarchy in ONE query
 func (r *MeterRepository) GetHierarchyByMeterCode(ctx context.Context, meterCode string) (*MeterHierarchy, error) {
+	if cached, ok := r.hierarchyCache.Get(meterCode); ok {
+		hierarchy := cached
+		return &hierarchy, nil
+	}
+
 	hierarchy := &MeterHierarchy{}
 
 	sql := `
@@ -103,6 +116,7 @@ func (r *MeterRepository) GetHierarchyByMeterCode(ctx context.Context, meterCode
 		return nil, fmt.Errorf("meter hierarchy not found: %w", err)
 	}
 
+	r.hierarchyCache.Set(meterCode, *hierarchy)
 	return hierarchy, nil
 }
 
@@ -140,19 +154,19 @@ func (r *MeterRepository) GetByGatewayID(ctx context.Context, gatewayID string) 
 	for rows.Next() {
 		meter := &devices.Meter{}
 		err := rows.Scan(
-			&meter.MeterID, 
-			&meter.GatewayID, 
-			&meter.MeterType, 
+			&meter.MeterID,
+			&meter.GatewayID,
+			&meter.MeterType,
 			&meter.MeterCode,
 			&meter.MeterName,
 			&meter.MeterModel,
 			&meter.SubstationID,
 			&meter.Status,
-			&meter.LastSeen, 
-			&meter.CreatedAt, 
-			&meter.UpdatedAt, 
+			&meter.LastSeen,
+			&meter.CreatedAt,
+			&meter.UpdatedAt,
 			&meter.OptimizerID,
-			&meter.OptimizerCode,  // New field
+			&meter.OptimizerCode, // New field
 		)
 		if err != nil {
 			return nil, err

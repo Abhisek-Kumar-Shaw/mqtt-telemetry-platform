@@ -79,8 +79,10 @@ func (h *Meter1PhaseHandler) Handle(ctx context.Context, gatewayCode string, pay
 	h.logger.Infof("Meter hierarchy found: meter_id=%d, gateway=%s, location=%d, state=%d, org=%d",
 		hierarchy.MeterID, hierarchy.GatewayID, hierarchy.LocationID, hierarchy.StateID, hierarchy.OrganizationID)
 
-	// Convert timestamp
-	ts := utils.UnixToTimestampTZ(p.Timestamp)
+	ts := utils.Int64FromInterface(p.Timestamp)
+	if ts == 0 {
+		h.logger.Warnf("Unexpected timestamp value for single-phase meter: %v", p.Timestamp)
+	}
 
 	// ========================================
 	// Build telemetry record
@@ -105,12 +107,19 @@ func (h *Meter1PhaseHandler) Handle(ctx context.Context, gatewayCode string, pay
 	}
 
 	// Insert into database
-	if err := h.repo1Phase.Insert(ctx, telemetry); err != nil {
+	status, err := h.repo1Phase.Insert(ctx, telemetry)
+	if err != nil {
 		h.logger.WithError(err).Errorf("Failed to insert single-phase meter telemetry")
 		return err
 	}
 
-	h.logger.Infof(" Processed single-phase meter: meter_code=%s, meter_id=%d, gateway=%s, org_id=%d",
+	if status != repositories.TelemetryStored {
+		h.logger.Infof("Skipping %s single-phase telemetry: meter_code=%s, meter_id=%d, timestamp=%d",
+			status, meterCode, hierarchy.MeterID, ts)
+		return nil
+	}
+
+	h.logger.Infof("Processed single-phase meter: meter_code=%s, meter_id=%d, gateway=%s, org_id=%d",
 		meterCode, hierarchy.MeterID, hierarchy.GatewayID, hierarchy.OrganizationID)
 
 	return nil

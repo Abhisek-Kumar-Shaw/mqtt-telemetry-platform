@@ -81,40 +81,66 @@ func (h *MeterSchneiderHandler) Handle(ctx context.Context, gatewayID string, pa
 	h.logger.Infof("Meter hierarchy found: meter_code=%s, meter_id=%d, gateway=%s, location=%d, state=%d, org=%d",
 		meterCode, hierarchy.MeterID, hierarchy.GatewayID, hierarchy.LocationID, hierarchy.StateID, hierarchy.OrganizationID)
 
-	ts := utils.UnixToTimestampTZ(p.Timestamp)
+	ts := utils.Int64FromInterface(p.Timestamp)
+	if ts == 0 {
+		h.logger.Warnf("Unexpected timestamp value for Schneider meter: %v", p.Timestamp)
+	}
 
 	// ========================================
 	// Insert per-phase data (L1, L2, L3)
 	// ========================================
-	phases := map[string]payloads.PhaseDataSchneider{
-		"L1": p.MeterData.L1,
-		"L2": p.MeterData.L2,
-		"L3": p.MeterData.L3,
-	}
-
-	for phaseName, phaseData := range phases {
-		phaseTelemetry := &stored.TelemetrySchneiderPhase{
+	phaseRows := []*stored.TelemetrySchneiderPhase{
+		{
 			Time:           ts,
 			MeterID:        hierarchy.MeterID,
 			GatewayID:      hierarchy.GatewayID,
 			LocationID:     hierarchy.LocationID,
 			StateID:        hierarchy.StateID,
 			OrganizationID: hierarchy.OrganizationID,
-			Phase:          phaseName,
-			Voltage:        utils.ParseFloat(phaseData.Voltage),
-			Current:        utils.ParseFloat(phaseData.Current),
-			ActivePower:    utils.ParseFloat(phaseData.ActivePower),
-			PowerFactor:    utils.ParseFloat(phaseData.PowerFactor),
-			ApparentPower:  utils.ParseFloat(phaseData.ApparentPower),
-		}
-
-		if err := h.repoSchneiderPhase.Insert(ctx, phaseTelemetry); err != nil {
-			h.logger.WithError(err).Errorf("Failed to insert phase %s data", phaseName)
-			return err
-		}
-
-		h.logger.Debugf("✓ Inserted phase %s telemetry", phaseName)
+			Phase:          "L1",
+			Voltage:        utils.ParseFloat(p.MeterData.L1.Voltage),
+			Current:        utils.ParseFloat(p.MeterData.L1.Current),
+			ActivePower:    utils.ParseFloat(p.MeterData.L1.ActivePower),
+			PowerFactor:    utils.ParseFloat(p.MeterData.L1.PowerFactor),
+			ApparentPower:  utils.ParseFloat(p.MeterData.L1.ApparentPower),
+		},
+		{
+			Time:           ts,
+			MeterID:        hierarchy.MeterID,
+			GatewayID:      hierarchy.GatewayID,
+			LocationID:     hierarchy.LocationID,
+			StateID:        hierarchy.StateID,
+			OrganizationID: hierarchy.OrganizationID,
+			Phase:          "L2",
+			Voltage:        utils.ParseFloat(p.MeterData.L2.Voltage),
+			Current:        utils.ParseFloat(p.MeterData.L2.Current),
+			ActivePower:    utils.ParseFloat(p.MeterData.L2.ActivePower),
+			PowerFactor:    utils.ParseFloat(p.MeterData.L2.PowerFactor),
+			ApparentPower:  utils.ParseFloat(p.MeterData.L2.ApparentPower),
+		},
+		{
+			Time:           ts,
+			MeterID:        hierarchy.MeterID,
+			GatewayID:      hierarchy.GatewayID,
+			LocationID:     hierarchy.LocationID,
+			StateID:        hierarchy.StateID,
+			OrganizationID: hierarchy.OrganizationID,
+			Phase:          "L3",
+			Voltage:        utils.ParseFloat(p.MeterData.L3.Voltage),
+			Current:        utils.ParseFloat(p.MeterData.L3.Current),
+			ActivePower:    utils.ParseFloat(p.MeterData.L3.ActivePower),
+			PowerFactor:    utils.ParseFloat(p.MeterData.L3.PowerFactor),
+			ApparentPower:  utils.ParseFloat(p.MeterData.L3.ApparentPower),
+		},
 	}
+
+	if err := h.repoSchneiderPhase.InsertMany(ctx, phaseRows); err != nil {
+		h.logger.WithError(err).Errorf("Failed to insert Schneider phase data")
+		return err
+	}
+
+	storedPhases := len(phaseRows)
+	h.logger.Debugf("✓ Inserted %d Schneider phase rows", storedPhases)
 
 	// ========================================
 	// Insert total/aggregate data
@@ -131,15 +157,22 @@ func (h *MeterSchneiderHandler) Handle(ctx context.Context, gatewayID string, pa
 		EnergyKVAH:     utils.ParseFloat(p.MeterData.Total.KVAH),
 	}
 
-	if err := h.repoSchneiderTotal.Insert(ctx, totalTelemetry); err != nil {
+	totalStatus, err := h.repoSchneiderTotal.Insert(ctx, totalTelemetry)
+	if err != nil {
 		h.logger.WithError(err).Errorf("Failed to insert Schneider total data")
 		return err
 	}
 
+	if totalStatus != repositories.TelemetryStored {
+		h.logger.Infof("Skipping %s Schneider total telemetry: meter_code=%s, timestamp=%d",
+			totalStatus, meterCode, ts)
+		return nil
+	}
+
 	h.logger.Debugf("✓ Inserted total telemetry")
 
-	h.logger.Infof("✓ Processed Schneider meter: code=%s, meter_id=%d, phases=3, location=%d, org=%d",
-		meterCode, hierarchy.MeterID, hierarchy.LocationID, hierarchy.OrganizationID)
+	h.logger.Infof("✓ Processed Schneider meter: code=%s, meter_id=%d, stored_phases=%d, location=%d, org=%d",
+		meterCode, hierarchy.MeterID, storedPhases, hierarchy.LocationID, hierarchy.OrganizationID)
 
 	return nil
 }

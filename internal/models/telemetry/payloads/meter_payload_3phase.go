@@ -1,5 +1,7 @@
 package payloads
 
+import "encoding/json"
+
 // MeterPayload3Phase represents incoming three-phase meter JSON
 type MeterPayload3Phase struct {
 	Timestamp    interface{}     `json:"TimeStamp"`
@@ -7,6 +9,29 @@ type MeterPayload3Phase struct {
 	MeterCode    interface{}     `json:"m_id"`
 	MeterType    int             `json:"m_t"`
 	MeterData    MeterData3Phase `json:"m_data"`
+}
+
+func (m *MeterPayload3Phase) UnmarshalJSON(data []byte) error {
+	type Alias MeterPayload3Phase
+	aux := struct {
+		Alias
+		TimestampAlt interface{} `json:"tms"`
+		TimestampStd interface{} `json:"TimeStamp"`
+	}{}
+
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+
+	*m = MeterPayload3Phase(aux.Alias)
+	switch {
+	case aux.TimestampAlt != nil:
+		m.Timestamp = aux.TimestampAlt
+	case aux.TimestampStd != nil:
+		m.Timestamp = aux.TimestampStd
+	}
+
+	return nil
 }
 
 type MeterData3Phase struct {

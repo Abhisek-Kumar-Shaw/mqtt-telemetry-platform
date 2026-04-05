@@ -4,19 +4,21 @@ import "time"
 
 // TelemetryGateway represents gateway HVAC telemetry
 type TelemetryGateway struct {
-	Time            time.Time `db:"time"`
-	GatewayID       string    `db:"gateway_id"`
-	LocationID      int       `db:"location_id"`
-	StateID         int       `db:"state_id"`
-	OrganizationID  int       `db:"organization_id"`
-	
-	KVAH            *float64  `db:"kvah"`
-	KWH             *float64  `db:"kwh"`
-	PowerFactor     *float64  `db:"power_factor"`
-	
-	Ph1Voltage      *float64  `db:"ph1_voltage"`
-	Ph1Current      *float64  `db:"ph1_current"`
-	Ph1ActivePower  *float64  `db:"ph1_active_power"`
+	Time           int64     `db:"time"`
+	GatewayID      string    `db:"gateway_id"`
+	LocationID     int       `db:"location_id"`
+	StateID        int       `db:"state_id"`
+	OrganizationID int       `db:"organization_id"`
+	CreatedAt      time.Time `db:"created_at"`
+	UpdatedAt      time.Time `db:"updated_at"`
+
+	KVAH        *float64 `db:"kvah"`
+	KWH         *float64 `db:"kwh"`
+	PowerFactor *float64 `db:"power_factor"`
+
+	Ph1Voltage       *float64 `db:"ph1_voltage"`
+	Ph1Current       *float64 `db:"ph1_current"`
+	Ph1ActivePower   *float64 `db:"ph1_active_power"`
 	Ph1ApparentPower *float64 `db:"ph1_apparent_power"`
 	Ph1PowerFactor  *float64  `db:"ph1_power_factor"`
 	
