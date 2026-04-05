@@ -3,11 +3,23 @@ FROM golang:1.24-alpine AS builder
 
 WORKDIR /app
 
+# Ensure HTTPS and direct module fallback work reliably in the builder image.
+RUN apk --no-cache add ca-certificates git
+
+ENV GOPROXY=https://proxy.golang.org,direct \
+    GOSUMDB=sum.golang.org
+
 # Copy go mod files
 COPY go.mod go.sum ./
 
 # Download dependencies
-RUN go mod download
+RUN set -eux; \
+    for attempt in 1 2 3; do \
+        go mod download && exit 0; \
+        echo "go mod download failed on attempt ${attempt}, retrying..."; \
+        sleep 5; \
+    done; \
+    exit 1
 
 # Copy source code
 COPY . .
