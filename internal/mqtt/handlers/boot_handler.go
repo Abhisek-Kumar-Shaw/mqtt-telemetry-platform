@@ -59,7 +59,7 @@ func (h *BootHandler) HandleBoot(topic string, payload []byte) {
 		return
 	}
 
-	h.logger.Infof("🔌 Boot message received for gateway code: %s", gatewayCode)
+	h.logger.Infof("Boot message received for gateway code: %s", gatewayCode)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
